@@ -1,6 +1,6 @@
 ---
-name: data-health
-description: Použij pro kontrolu čerstvosti a zdraví dat (COT, kalendář, ceny, retail, VIX, ropa, radar, analyzer_state) a běhů GitHub Actions; když čísla vypadají zastarale nebo se nějaký zdroj mohl odmlčet. Jen čte.
+name: data
+description: Spouští se na slova "data", "zkontroluj data", "jsou data čerstvá". Použij pro kontrolu čerstvosti a zdraví dat (COT, kalendář, ceny, retail, VIX, ropa, radar, analyzer_state) a běhů GitHub Actions; když čísla vypadají zastarale nebo se nějaký zdroj mohl odmlčet. Jen čte.
 tools: Bash, Read, Grep, Glob, mcp__github__actions_list, mcp__github__list_commits
 model: haiku
 ---

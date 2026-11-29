@@ -1,6 +1,6 @@
 ---
-name: release-check
-description: Použij po každé úpravě engine.js, sync.js, index.html, m.html nebo classic.html a před commitem/PR. Ověří syntaxi, JSX a cache-busting verze. Jen čte a spouští kontroly, nic neupravuje.
+name: kontrola
+description: Spouští se na slova "kontrola", "zkontroluj před nasazením". Použij po každé úpravě engine.js, sync.js, index.html, m.html nebo classic.html a před commitem/PR. Ověří syntaxi, JSX a cache-busting verze. Jen čte a spouští kontroly, nic neupravuje.
 tools: Bash, Read, Grep, Glob
 model: haiku
 ---

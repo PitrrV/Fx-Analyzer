@@ -1,6 +1,6 @@
 ---
-name: ui-sync
-description: Použij po změně funkce v jednom z UI (index.html, m.html, classic.html), nebo když se zeptám, co je jinak mezi desktopem a mobilem. Porovná, zda stejná funkce existuje a chová se stejně ve všech třech souborech. Jen čte.
+name: shoda
+description: Spouští se na slova "shoda", "porovnej mobil a desktop". Použij po změně funkce v jednom z UI (index.html, m.html, classic.html), nebo když se zeptám, co je jinak mezi desktopem a mobilem. Porovná, zda stejná funkce existuje a chová se stejně ve všech třech souborech. Jen čte.
 tools: Read, Grep, Glob, Bash
 model: sonnet
 ---
