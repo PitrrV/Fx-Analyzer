@@ -443,6 +443,36 @@ jobs:
             echo "Bias alert state beze změny."
           fi
 
+      # Hlídač RYCHLÉ ZMĚNY SKÓRE PÁRŮ (Telegram) — pár, jehož skóre se za 5
+      # obchodních dní změnilo výrazně rychleji než u ostatních (|z| >= 2 a
+      # |Δ| >= 1,5 b.). Informační filtr, ne obchodní signál. Stejný bot/chat
+      # (SCORE_TELEGRAM_*) jako bias alert. Stav = data/speed_alert_state.json
+      # (dedupe: stejný pár + směr dřív než za 5 obchodních dní ne).
+      - name: "Speed alert (Telegram: rychlá změna skóre páru)"
+        timeout-minutes: 3
+        continue-on-error: true
+        env:
+          SCORE_TELEGRAM_BOT_TOKEN: ${{ secrets.SCORE_TELEGRAM_BOT_TOKEN }}
+          SCORE_TELEGRAM_CHAT_ID: ${{ secrets.SCORE_TELEGRAM_CHAT_ID }}
+        run: node scripts/speed-alerts.js
+      - name: "Commit: stav speed alertů při změně"
+        if: always()
+        run: |
+          git config user.name "speed-alert-bot"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          if [ -n "$(git status --porcelain data/speed_alert_state.json)" ]; then
+            git add data/speed_alert_state.json
+            git commit -m "chore: update speed alert state [skip ci]"
+            for i in 1 2 3 4 5; do
+              git pull --rebase origin main
+              git push && break
+              echo "Push selhal (pokus $i/5), čekám a zkouším znovu…"
+              sleep $((i*2))
+            done
+          else
+            echo "Speed alert state beze změny."
+          fi
+
       # AI Smart Alerts — no-code pravidla z přirozeného jazyka (admin je píše
       # v index.html → OpenRouter → data/smart_alerts.json přes GitHub Contents
       # API). Tenhle krok jen VYHODNOCUJE (žádné psaní pravidel), stejný bot
