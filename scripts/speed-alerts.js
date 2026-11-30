@@ -18,6 +18,8 @@
 //   node scripts/speed-alerts.js                 # vyhodnotí dnešek, odešle Telegram, zapíše stav
 //   node scripts/speed-alerts.js --dry           # jen vypíše zprávu (žádné odeslání, žádný zápis)
 //   node scripts/speed-alerts.js --date=YYYY-MM-DD   # historický den; vždy jen výpis (nic se neposílá ani nezapisuje)
+//   node scripts/speed-alerts.js --test         # pošle na Telegram ZKUŠEBNÍ zprávu (skutečný signál z historie, označený TEST);
+//                                               # nic nezapisuje; bez tokenu/chatu nebo při chybě odeslání skončí chybou (exit 1)
 // Telegram: SCORE_TELEGRAM_BOT_TOKEN + SCORE_TELEGRAM_CHAT_ID (jako bias-alerts.js). Pokud chybí,
 // skript jen vypíše výsledek a nic nezapisuje.
 // Export: detect(hist, { date, last }) pro testování.
@@ -145,7 +147,7 @@ function detect(hist, opts = {}) {
   return { date, from: t0, mean, sd, n: rows.length, candidates: cands, alerts };
 }
 
-function formatMessage(res) {
+function formatMessage(res, opts = {}) {
   const e = escapeTgHtml;
   const blocks = res.alerts.map((r) => {
     const px = r.pxSigma == null ? "cena: nedostupná"
@@ -160,7 +162,9 @@ function formatMessage(res) {
     return `<b>${e(r.pair)} ${e(r.dir)}</b>\nskóre ${fmt(r.before)} → ${fmt(r.after)} (Δ ${fmt(r.delta)}, z ${fmt(r.z, 1)})\n`
       + `${px}\n${e(advice)}\nTah: ${e(r.kind)} (trh ${Math.round(r.mktShare * 100)} %, data ${Math.round(r.dataShare * 100)} %), ${ccy}; složky: ${comps}`;
   });
-  const head = `⚡ <b>Rychlá změna skóre</b> — ${e(res.date)} (za ${LOOKBACK} obch. dní)`;
+  const head = opts.test
+    ? `⚡ <b>TEST — ukázka zprávy hlídače rychlosti skóre</b>\n(skutečný signál z historie, ${e(res.date)}; není to aktuální alert)`
+    : `⚡ <b>Rychlá změna skóre</b> — ${e(res.date)} (za ${LOOKBACK} obch. dní)`;
   return head + "\n\n" + blocks.join("\n\n") + "\n\n<i>Hypotéza/filtr, ne obchodní signál.</i>";
 }
 
@@ -182,6 +186,18 @@ async function main() {
   const dateArg = (args.find((a) => a.startsWith("--date=")) || "").slice(7);
   const hist = readJSON("data/engine_hist.json", null);
   if (!hist || !hist.days) { console.log("Chybí data/engine_hist.json."); return; }
+
+  if (args.includes("--test")) {
+    const sample = detect(hist, { date: "2026-10-29" });
+    if (sample.skipped || !sample.alerts.length) { console.log("Zkušební vzorek není v historii k dispozici."); process.exit(1); }
+    const tTok = (process.env.SCORE_TELEGRAM_BOT_TOKEN || "").trim();
+    const tChat = (process.env.SCORE_TELEGRAM_CHAT_ID || "").trim();
+    if (!tTok || !tChat) { console.log("Chybí SCORE_TELEGRAM_BOT_TOKEN/SCORE_TELEGRAM_CHAT_ID — zkušební zpráva neodeslána."); process.exit(1); }
+    const ok = await sendTelegram(tTok, tChat, formatMessage({ date: sample.date, alerts: sample.alerts.slice(0, 1) }, { test: true }));
+    console.log(ok ? "Zkušební zpráva odeslána na Telegram." : "Zkušební zpráva se nepodařila odeslat.");
+    if (!ok) process.exit(1);
+    return;
+  }
 
   const today = new Date().toISOString().slice(0, 10);
   const date = dateArg || today;
