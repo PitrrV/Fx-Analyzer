@@ -1,0 +1,27 @@
+name: "Test: ukázková Telegram zpráva (speed alert)"
+
+# Jen workflow_dispatch — spouští se ručně, jednorázově, ať uživatel ověří, že
+# zpráva hlídače rychlé změny skóre (scripts/speed-alerts.js) opravdu dorazí na
+# Telegram a jak vypadá. Pošle skutečný signál z historie označený TEST.
+# Nezapisuje nic, nemění žádná data. Při chybějících secrets nebo selhání
+# odeslání skončí chybou (na rozdíl od ostrého kroku v data-refresh.yml,
+# který má continue-on-error).
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+      - name: Poslat zkušební zprávu
+        env:
+          SCORE_TELEGRAM_BOT_TOKEN: ${{ secrets.SCORE_TELEGRAM_BOT_TOKEN }}
+          SCORE_TELEGRAM_CHAT_ID: ${{ secrets.SCORE_TELEGRAM_CHAT_ID }}
+        run: node scripts/speed-alerts.js --test
