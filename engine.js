@@ -185,6 +185,11 @@ try{const u=localStorage.getItem("v5_cb_policy");if(u){const p=JSON.parse(u);Obj
 // ── GLOBAL RISK SENTIMENT: -1=risk-off, 0=neutral, +1=risk-on ─
 let g_riskSentiment=0;
 try{g_riskSentiment=parseInt(localStorage.getItem("v5_risk_sent")||"0");}catch(e){}
+// Síla risk korekce (1 = plná, 0.5 = "relief"): při RISK_OFF, kdy VIX za 5 dní klesl o > 10 %
+// (napětí povoluje), se korekce měn zmenší na polovinu — viz computeRiskStrength().
+// Zpětný test 2003–2026 (research/intraday/risk_regime_variants.py): varianta C3 popisuje reálné
+// chování rizikových měn lépe než plná síla (lepší ve 13 z 23 let, t≈2,7) a mění směr páru jen u 0,4 % pár-dnů.
+let g_riskStrength=1;
 // Jednorázový úklid stavu (marker v5_state_fix_20260702):
 // 1) vadná migrace z verze 20260702c mohla trvale zasadit v5_risk_sent_manual
 //    ze staré synchronizované hodnoty — na postiženém zařízení pak auto-detekce
@@ -2684,7 +2689,8 @@ function getRiskSentimentAdj(currency){
   const riskOn={AUD:0.8,GBP:0.5,NZD:0.7,CAD:0.5,JPY:-0.5,CHF:-0.4};
   const riskOff={AUD:-1.0,GBP:-0.65,NZD:-1.0,CAD:-0.6,JPY:1.2,CHF:0.5};
   const map=g_riskSentiment>0?riskOn:riskOff;
-  return parseFloat((map[currency]||0).toFixed(2));
+  const k=(typeof g_riskStrength==="number"&&g_riskStrength>0&&g_riskStrength<=1)?g_riskStrength:1;
+  return parseFloat(((map[currency]||0)*k).toFixed(2));
 }
 
 // ── CONVICTION SCORE: kolik nezávislých faktorů souhlasí (0–5) ─
@@ -3403,6 +3409,23 @@ function computeAutoRiskSentiment(){
     return m>=0.6?1:m<=-0.6?-1:0;
   }catch(e){return null;}
 }
+// Síla risk korekce z VIX: 0.5 = RISK_OFF, ale VIX za 5 dní klesl o > 10 % (relief), jinak 1.
+// Jen když se režim opravdu bere z čerstvého VIX (stejná podmínka stáří jako computeAutoRiskSentiment);
+// při fallbacku na momentum nebo ručním režimu je vždy 1. vix5dChange v data/vix.json je v BODECH VIX
+// (latest − před 5 dny), proto se procenta dopočítají: pct = change / (vix − change).
+function computeRiskStrength(){
+  try{
+    if(_VIX_LATEST&&_VIX_LATEST.updated&&_VIX_LATEST.regime==="RISK_OFF"){
+      const ageH=(Date.now()-new Date(_VIX_LATEST.updated).getTime())/3600000;
+      const v=Number(_VIX_LATEST.vix), ch=Number(_VIX_LATEST.vix5dChange);
+      if(ageH>=0&&ageH<96&&isFinite(v)&&isFinite(ch)&&(v-ch)>0){
+        const pct=ch/(v-ch)*100;
+        if(pct<-10) return 0.5;
+      }
+    }
+  }catch(e){}
+  return 1;
+}
 function applyAutoRiskSentiment(){
   try{
     // Jediný zdroj pravdy pro "je to ruční?" je tenhle příznak, nastavovaný
@@ -3411,10 +3434,11 @@ function applyAutoRiskSentiment(){
     // hodnoty v5_risk_sent, protože ta se (a) synchronizuje mezi zařízeními
     // (viz TRANSIENT v sync.js) a (b) může být starý pozůstatek odkudkoli;
     // nelze spolehlivě rozlišit "uživatel to chtěl" od "zbylo tam něco starého".
-    if(localStorage.getItem("v5_risk_sent_manual")==="1") return {mode:"manual",value:g_riskSentiment};
+    if(localStorage.getItem("v5_risk_sent_manual")==="1"){ g_riskStrength=1; return {mode:"manual",value:g_riskSentiment}; }
     const v=computeAutoRiskSentiment();
-    if(v==null) return {mode:"auto-nodata",value:g_riskSentiment};
+    if(v==null){ g_riskStrength=1; return {mode:"auto-nodata",value:g_riskSentiment}; }
     g_riskSentiment=v;
+    g_riskStrength=(v<0)?computeRiskStrength():1;
     try{localStorage.setItem("v5_risk_sent",String(v));}catch(e){}
     return {mode:"auto",value:v};
   }catch(e){return {mode:"auto-err",value:g_riskSentiment};}
