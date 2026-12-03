@@ -1,6 +1,6 @@
 # CEO Analyzeru – seznam otevřených bodů
 
-*Stav k 2026-12-03. Seznam vede CEO agent (`.claude/agents/ceo.md`) podle skutečného stavu; změny zapisuje hlavní relace jen po schválení Petra. Co se uzavře, přesouvá se do sekce „Hotovo“.*
+*Stav k 2026-12-03. Stálé pravomoci (co dělat automaticky a co jen po souhlasu) jsou v `CLAUDE.md`, sekce „Stálé pravomoci“. Seznam vede CEO agent (`.claude/agents/ceo.md`) podle skutečného stavu; změny zapisuje hlavní relace jen po schválení Petra. Co se uzavře, přesouvá se do sekce „Hotovo“.*
 
 ## Čeká na rozhodnutí Petra
 | # | Bod | Doporučení |
