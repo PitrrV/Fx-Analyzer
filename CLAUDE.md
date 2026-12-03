@@ -128,3 +128,21 @@ bump the cache-busting version suffix, then PR into `main`.
 data layer (provider independence, the `calData` 15-month-history vs `upcoming` 14-day-forecast
 split, ForexFactory/FMP/Finnhub adapter normalization) — read it before touching calendar
 fetch/merge logic.
+
+## Stálé pravomoci (schváleno Petrem 2026-12-03)
+
+Petr schválil, že hlavní relace (Claude) rozhoduje o dalších agentech a rozdává práci agentům. CEO agent (`.claude/agents/ceo.md`) jen navrhuje a ověřuje, nic nezapisuje; vykonává hlavní relace.
+
+**Automaticky, bez ptaní, pak jen oznámit (co jsem udělal, proč, jak to vrátit)**, pokud je splněno VŠE: (a) jde o banalitu, nebo o urgentní věc, kterou je jasně nutné řešit hned, (b) odpověď by Petr jistě byla „ano“, (c) je to malé a vratné.
+- Příklady: opakované spuštění spadlého workflow, oprava překlepu/dokumentace, doplnění `docs/ceo/OTEVRENE_BODY.md`, nový nebo upravený READ-ONLY agent, zvýšení `?v=`, doplnění ověřených dat (hodnoty, které dodal Petr), obnovení fungujícího stavu při výpadku.
+- Oznámení: stručně česky ve formátu **Co / Proč / Jak vrátit**.
+
+**Vždy se předem zeptat (i když by to vypadalo jasně):**
+- změny výpočtu skóre, scoringu a enginu, pravidel alertů, UI/vzhledu,
+- migrace nebo změny struktury databáze, jakékoli mazání, přepisování uživatelských dat (jen slučovat),
+- tajné údaje (klíče, tokeny, hesla) kdekoli mimo GitHub secrets, placené účty a platby, licence/podmínky zdrojů dat,
+- zprávy navenek (e-mail, Telegram jiným lidem), zapnutí/vypnutí funkcí pro uživatele,
+- agent, který něco ZAPISUJE mimo `.claude/agents/` a `docs/ceo/`, nebo plánovaný úkol s dopadem navenek,
+- cokoli nejasného nebo nevratného.
+
+**Trvající zákazy (platí vždy):** nic nemazat a nejet od znova; MT5 jen čtení; žádné hesla ani tokeny ve frontendu ani v logech; neobcházet blokace zdrojů (např. ForexFactory 403) ani jejich podmínky; neslibovat ziskovost (kalibrace: profit factor pod 1); reálné obchodní příkazy nikdy.
