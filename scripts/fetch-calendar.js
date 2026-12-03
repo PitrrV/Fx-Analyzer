@@ -35,6 +35,34 @@ async function fetchFFWeek(wp) {
   return fetch("https://www.forexfactory.com/calendar?week=" + wp, { headers: UA });
 }
 
+// ── Hlasitý výpadek stahování ───────────────────────────────────────────
+// Dřív při blokaci ForexFactory (HTTP 403) skript jen vypsal hlášku a celý běh zůstal zelený
+// (continue-on-error v data-refresh.yml), takže se výpadek nikde neukázal (2. 12. 2026 ~13:00 UTC).
+// Teď: (1) GitHub annotation ::error:: (vidět na stránce běhu), (2) data/calendar_status.json
+// (kdy výpadek začal, od kdy nejsou nová data) — zapisuje se JEN při změně stavu nebo důvodu,
+// takže žádné commity každých 15 min; čte ho agent `kalendar`.
+const STATUS_FILE = "data/calendar_status.json";
+let n403 = 0, nTried = 0;
+function readStatus() { try { return JSON.parse(fs.readFileSync(STATUS_FILE, "utf8")); } catch (e) { return null; } }
+function writeStatus(o) { fs.mkdirSync("data", { recursive: true }); fs.writeFileSync(STATUS_FILE, JSON.stringify(o)); }
+function setStatus(ok, reason) {
+  const prev = readStatus(), nowIso = new Date().toISOString();
+  if (ok) {
+    if (prev && prev.ok === false) writeStatus({ ok: true, since: nowIso, reason: "obnoveno", previousFailureSince: prev.since });
+    return;
+  }
+  if (prev && prev.ok === false && prev.reason === reason) return; // stejný výpadek → žádný zápis
+  let lastDataAt = null;
+  try { lastDataAt = JSON.parse(fs.readFileSync("data/calendar.json", "utf8")).updated || null; } catch (e) {}
+  writeStatus({ ok: false, since: (prev && prev.ok === false) ? prev.since : nowIso, lastDataAt, reason });
+}
+function failLoud(reason, detail) {
+  console.log(`::error title=Kalendář nelze stáhnout::${reason}${detail ? " (" + detail + ")" : ""}`);
+  console.error(reason + (detail ? " — " + detail : "") + " — kalendář nepřepisuju.");
+  setStatus(false, reason);
+  process.exit(1);
+}
+
 // Vytáhne všechna pole `days: [...]` (validní JSON pole) napříč HTML.
 function extractDays(html) {
   const out = [];
@@ -91,8 +119,9 @@ function norm(e) {
       let n = 0;
       for (const d of days) for (const e of (d.events || [])) if (e && e.name) { e._dd = d.dateline; rawEvents.push(e); n++; }
       if (n > 0) okWeeks++;
+      nTried++; if (r.status === 403) n403++;
       console.log(`FF ${wp}: status=${r.status} days=${days.length} events=${n}`);
-    } catch (e) { console.log(`FF ${wp}: ERR ${e.message}`); }
+    } catch (e) { nTried++; console.log(`FF ${wp}: ERR ${e.message}`); }
     await sleep(1500);
   }
   if (rawEvents[0]) console.log("VZOREK událost:", JSON.stringify(rawEvents.find(e=>e.actual&&e.actual!=="")||rawEvents[0]).slice(0, 500));
@@ -127,7 +156,7 @@ function norm(e) {
   console.log("=== VÝSLEDEK ===  událostí:", events.length, "· s actual:", withActual);
   console.log("ukázka s actual:", JSON.stringify(events.find((e) => e.actual) || {}));
 
-  if (events.length < 20) { console.error("Příliš málo událostí — nepřepisuju."); process.exit(1); }
+  if (events.length < 20) failLoud(n403 > 0 ? `ForexFactory blokuje stahování (HTTP 403 u ${n403} z ${nTried} týdnů)` : "Stažení kalendáře selhalo (příliš málo událostí)", `událostí ${events.length}`);
   // Pojistka proti neúplnému stažení (dřív jen "aspoň 20", běžně ~886): nezapisovat,
   // když počet klesne pod 70 % předchozího nebo chybí některý z příštích 2 týdnů.
   let prevCount = 0;
@@ -145,8 +174,8 @@ function norm(e) {
   const typical = past.length ? past[Math.floor(past.length / 2)] : 80;
   const thin = wks.filter((k) => (perWeek[k] || 0) < Math.max(20, typical * 0.5));
   console.log("Týdny FF (ne–so NY):", wks.map((k) => k + "=" + (perWeek[k] || 0)).join(", "), "· běžně ~" + typical);
-  if (thin.length) { console.error("Neúplný týden " + thin.join(", ") + " (< polovina běžného počtu) — nepřepisuju."); process.exit(1); }
-  if (prevCount && events.length < prevCount * 0.7) { console.error(`Neúplné stažení: ${events.length} vs předchozích ${prevCount} — nepřepisuju.`); process.exit(1); }
+  if (thin.length) failLoud("Neúplné stažení kalendáře (chybí týden)", "týdny " + thin.join(", "));
+  if (prevCount && events.length < prevCount * 0.7) failLoud("Neúplné stažení kalendáře (málo událostí)", `${events.length} vs předchozích ${prevCount}`);
   fs.mkdirSync("data", { recursive: true });
   // Zapsat jen při skutečné změně událostí — dřív se každých 15 min commitovalo
   // jen kvůli poli "updated" (audit 4.7: ~5 400 commitů týdně).
@@ -168,6 +197,8 @@ function norm(e) {
     fs.writeFileSync("data/calendar.json", JSON.stringify({ updated: new Date().toISOString(), source: "forexfactory-web", count: events.length, withActual: events.filter((e) => e.actual).length, events }));
     console.log("Zapsáno data/calendar.json");
   }
+
+  setStatus(true);
 
   // ── Akumulovaná historie (data/calendar_hist.json) ──────────────────────
   // data/calendar.json je jen ROLLING okno (~8 týdnů, tenhle cron ho každý běh
