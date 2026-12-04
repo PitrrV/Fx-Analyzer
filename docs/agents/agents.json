@@ -1,0 +1,25 @@
+{
+  "updated": "2026-12-04",
+  "project": "AT Trading FX Analyzer",
+  "note": "Všichni agenti jsou jen čtecí. Zápis (např. výsledků kalendáře) dělá hlavní relace podle sekce 'Stálé pravomoci' v CLAUDE.md. Nic z toho není finanční poradenství.",
+  "agents": [
+    {"name":"rano","file":".claude/agents/rano.md","triggers":["rano","ranní analýza"],"purpose":"Ranní přehled stavu Analyzeru: pořadí měn, nejlepší páry, COT, retail, sezónnost měsíce, risk režim (včetně relief C3), dnešní kalendář, co sedí a jak s tím pracovat","input":null,"mode":"read-only","schedule":"po–pá 07:17 Europe/Prague, push notifikace"},
+    {"name":"analyza","file":".claude/agents/analyza.md","triggers":["analýza <PÁR>"],"purpose":"Rozbor páru před obchodem: směr, vývoj skóre, sezóna měsíce, retail, COT, reversal RP+ER, risk, kalendář 48 h, co sedí/nesedí","input":"pár z 28 FX párů (zlato a US100 nepodporováno)","mode":"read-only","schedule":null,"script":"scripts/pair-brief.js"},
+    {"name":"zdravi","file":".claude/agents/zdravi.md","triggers":["zdraví"],"purpose":"Denní zdraví systému: čerstvost dat, workflow, kalendář, Supabase, MT5 konektor","input":null,"mode":"read-only","schedule":"součást ranního přehledu","requires":["Supabase (volitelně)"]},
+    {"name":"kalendar","file":".claude/agents/kalendar.md","triggers":["kalendář"],"purpose":"Hlídá stahování kalendáře (ForexFactory 403), Fundamet-app a Supabase; hlásí výpadek a obnovení","input":null,"mode":"read-only","schedule":"po–pá 07:07–19:07 UTC každé 2 hodiny","requires":["Supabase"]},
+    {"name":"vysledky","file":".claude/agents/vysledky.md","triggers":["výsledky"],"purpose":"Dohledá chybějící výsledky ekonomických událostí z úředních zdrojů nebo dvou nezávislých zdrojů; vrací JSON s jistotou; nikdy ForexFactory","input":"seznam událostí + čas vydání UTC","mode":"read-only; zápis do kalendáře dělá hlavní relace (scripts/fill-calendar-actuals.js)","schedule":"15 min po zveřejnění; plán ne–čt 20:15 Europe/Prague (scripts/release-schedule.js)","script":"scripts/missing-actuals.js"},
+    {"name":"obchody","file":".claude/agents/obchody.md","triggers":["obchody","rozbor obchodů"],"purpose":"Rozbor MT5 deníku proti stavu Analyzeru při vstupu: s/proti/šum, statistika s n, disciplína (SL, doba držení, čas vstupu)","input":"období (výchozí 24 h)","mode":"read-only (jen SELECT)","schedule":"po–pá 21:47 Europe/Prague","requires":["Supabase"]},
+    {"name":"score","file":".claude/agents/score.md","triggers":["score"],"purpose":"Ruční náhled hlídače rychlé změny skóre páru (suchý běh)","input":null,"mode":"read-only","schedule":"ostrý hlídač běží ve workflow data-refresh.yml (Telegram)","script":"scripts/speed-alerts.js"},
+    {"name":"kontrola","file":".claude/agents/kontrola.md","triggers":["kontrola"],"purpose":"Před nasazením: syntaxe (node --check), JSX kontrola, shoda ?v= ve všech 3 HTML, hledání klíčů v diffu","input":"změněné soubory","mode":"read-only","schedule":null},
+    {"name":"shoda","file":".claude/agents/shoda.md","triggers":["shoda"],"purpose":"Shoda funkcí mezi index.html, m.html a classic.html","input":"funkce nebo diff","mode":"read-only","schedule":null},
+    {"name":"ceo","file":".claude/agents/ceo.md","triggers":["ceo","týdenní zpráva"],"purpose":"Týdenní zpráva: verdikt zdraví, max 3 rozhodnutí od Petra, priority týdne, rizika, co nedělat; značky [AUTO]/[SCHVÁLENÍ]","input":null,"mode":"read-only","schedule":null,"memory":"docs/ceo/OTEVRENE_BODY.md"}
+  ],
+  "archived": [{"name":"data","file":".claude/agents-archiv/data.md","reason":"sloučen do zdravi"}],
+  "routines": [
+    {"name":"Ranní přehled + zdraví","cron":"CRON_TZ=Europe/Prague 17 7 * * 1-5","mode":"nová relace, push"},
+    {"name":"Hlídač kalendáře","cron":"7 7,9,11,13,15,17,19 * * 1-5","mode":"v hlavní relaci"},
+    {"name":"Večerní rozbor obchodů","cron":"CRON_TZ=Europe/Prague 47 21 * * 1-5","mode":"v hlavní relaci"},
+    {"name":"Večerní plán kontrol výsledků","cron":"CRON_TZ=Europe/Prague 15 20 * * 0-4","mode":"v hlavní relaci; plánuje send_later +15 min po zveřejnění"},
+    {"name":"RP+ER fundamentální kontrola","cron":"7 9 1 * *","mode":"v hlavní relaci"}
+  ]
+}
