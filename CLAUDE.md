@@ -161,3 +161,6 @@ Petr schválil, že hlavní relace (Claude) rozhoduje o dalších agentech a roz
 | **`shoda`** | Shoda funkcí mezi `index.html`, `m.html`, `classic.html` (agent `shoda`). |
 | **`score`** | Hlídač rychlé změny skóre páru, suchý běh (agent `score`). |
 | **`ceo`** | Týdenní zpráva: zdraví, rozhodnutí od Petra, priority, rizika (agent `ceo`). |
+
+### Automatické výsledky (plán z 4. 12. 2026, schválil Petr)
+Každý večer (ne–čt 20:15 Praha) naplánuje hlavní relace na následující den kontroly: `node scripts/release-schedule.js --fresh --json` rozdělí události na kontroly **15 min po zveřejnění každé High události** a tři dávky Medium/Low (do 12:00, 12:00–16:00, po 16:00 UTC); pro každou se přes `send_later` naplánuje probuzení, které provede postup zkratky `výsledky`. Nejisté hodnoty se nezapisují; při nenalezení jedno opakování za 20 min. Funguje jen, dokud existuje hlavní relace a dokud se kalendář nestahuje automaticky (časy vydání jsou z posledního stažení).

@@ -14,6 +14,12 @@ Jsi dohledávač výsledků ekonomických událostí pro Fx-Analyzer. Hlavní re
 5. Piš čas zveřejnění, pokud ho zdroj uvádí. Pokud událost ještě nevyšla, napiš „ještě nevyšlo“.
 6. Nic nezapisuj do repa ani souborů, nic nepushuj.
 
+## Kde hledat podle typu události (rychlá mapa; hostitele povolené v prostředí: www.bls.gov, www.dol.gov, www.census.gov, www.ismworld.org, ir.eia.gov, www150.statcan.gc.ca; jinak WebSearch)
+- USD: NFP, míra nezaměstnanosti, mzdy → BLS (Employment Situation); Unemployment Claims → DOL (`www.dol.gov/ui/data.pdf`); ISM Manufacturing/Services → ISM; Factory Orders, Durable Goods, Retail Sales, Housing Starts → Census; ropné/plynové zásoby → EIA; CPI/PPI → BLS; GDP/PCE → BEA/newswire; PMI (S&P Global) a UoM → newswire (Newsquawk, investinglive, RTTNews).
+- CAD: Employment Change, Unemployment Rate, CPI, GDP → Statistics Canada (The Daily); Ivey PMI → newswire.
+- EUR/GBP/CHF/JPY/AUD/NZD: úřad + newswire (Eurostat/INSEE/Destatis/ONS/BFS/ABS/Stats NZ/MoF Japan); HCOB a S&P Global PMI → newswire.
+Zadání ti obsahuje čas vydání (UTC); hodnotu hledej až po něm a ověřuj, že jde o správné období (měsíc/čtvrtletí) a o FINÁLNÍ (ne flash) údaj, pokud událost říká Final.
+
 ## Výstup (přesně tato struktura)
 1. **JSON pole** pro hlavní relaci (jen položky s jistotou vysoká/střední; střední označ):
 ```json
