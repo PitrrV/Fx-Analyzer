@@ -146,3 +146,18 @@ Petr schválil, že hlavní relace (Claude) rozhoduje o dalších agentech a roz
 - cokoli nejasného nebo nevratného.
 
 **Trvající zákazy (platí vždy):** nic nemazat a nejet od znova; MT5 jen čtení; žádné hesla ani tokeny ve frontendu ani v logech; neobcházet blokace zdrojů (např. ForexFactory 403) ani jejich podmínky; neslibovat ziskovost (kalibrace: profit factor pod 1); reálné obchodní příkazy nikdy.
+
+## Zkratky (Petr píše jedno slovo, Claude provede celý postup)
+
+| Napíše | Co se provede |
+|---|---|
+| **`výsledky`** | Doplnění chybějících výsledků kalendáře: `node scripts/missing-actuals.js --fresh` vypíše události bez actual → agent `vysledky` je dohledá (úřední zdroje, jinak 2 nezávislé zdroje; žádné ForexFactory) → hodnoty s vysokou jistotou zapíšu `scripts/fill-calendar-actuals.js` (suchý běh, pak `--apply`), PR do `main` → oznámení Co/Proč/Jak vrátit; nejisté hodnoty nezapisuji, jen je ukážu. |
+| **`analýza GBPNZD`** (jakýkoli z 28 FX párů) | Agent `analyza`: rozbor páru před obchodem (skóre, vývoj skóre, sezóna měsíce, retail, COT, reversal RP+ER, risk, kalendář; co sedí/nesedí). Není to signál. |
+| **`rano`** | Ranní analýza (agent `rano`). Automaticky také každý pracovní den 7:17 Praha s push notifikací. |
+| **`zdraví`** | Jednorázová kontrola zdraví systému (agent `zdravi`): čerstvost dat, workflow, kalendář, Supabase, MT5 konektor. |
+| **`obchody`** | Rozbor MT5 deníku vs. stav Analyzeru při vstupu (agent `obchody`). Večer automaticky v 21:47 Praha. |
+| **`kalendář`** | Kontrola stahování kalendáře (agent `kalendar`). |
+| **`kontrola`** | Před nasazením: syntaxe, JSX, `?v=` (agent `kontrola`). |
+| **`shoda`** | Shoda funkcí mezi `index.html`, `m.html`, `classic.html` (agent `shoda`). |
+| **`score`** | Hlídač rychlé změny skóre páru, suchý běh (agent `score`). |
+| **`ceo`** | Týdenní zpráva: zdraví, rozhodnutí od Petra, priority, rizika (agent `ceo`). |
