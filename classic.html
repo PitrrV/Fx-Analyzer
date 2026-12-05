@@ -3470,7 +3470,8 @@ function App(){
           <span style={{fontSize:18}}>📊</span>
           <div>
             <div style={{fontWeight:900,fontSize:18}}>AT Trading FX Command Center {(()=>{ let fr=[]; try{fr=(getDataFreshness()||[]).filter(x=>["Kalendář","COT","Ceny"].includes(x.label));}catch(e){}
-              const err=fr.some(x=>x.err), lv=err||fr.some(x=>x.level==="bad")?"bad":fr.some(x=>x.level==="warn")?"warn":"ok";
+              const frS=fr.filter(x=>x.label!=="Kalendář"); /* kalendář se nepočítá do celkového stavu (dočasně bez automatického stahování) */
+              const err=frS.some(x=>x.err), lv=err||frS.some(x=>x.level==="bad")?"bad":frS.some(x=>x.level==="warn")?"warn":"ok";
               const col=lv==="ok"?"#2ed3a0":lv==="warn"?"#e8ab3f":"#f2606e";
               return <span className="command-live" title={fr.map(x=>x.label+": "+(x.err?"chyba ("+x.err+")":x.note||(x.hours==null?"bez dat":Math.round(x.hours)+" h"))).join(" · ")} style={{color:col,borderColor:col+"55",background:col+"1c"}}>{"● "+(err?"CHYBA":lv==="ok"?"LIVE":lv==="warn"?"ZPOŽDĚNO":"ZASTARALÉ")}</span>; })()}</div>
             <div style={{fontSize:12,color:"#8b949e"}}>FX bias engine · score, COT, sentiment, struktura · FX bias engine</div>
