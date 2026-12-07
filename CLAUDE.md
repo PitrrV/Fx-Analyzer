@@ -151,7 +151,7 @@ Petr schválil, že hlavní relace (Claude) rozhoduje o dalších agentech a roz
 
 | Napíše | Co se provede |
 |---|---|
-| **`výsledky`** | Doplnění chybějících výsledků kalendáře: `node scripts/missing-actuals.js --fresh` vypíše události bez actual → agent `vysledky` je dohledá (úřední zdroje, jinak 2 nezávislé zdroje; žádné ForexFactory) → hodnoty s vysokou jistotou zapíšu `scripts/fill-calendar-actuals.js` (suchý běh, pak `--apply`), PR do `main` → oznámení Co/Proč/Jak vrátit; nejisté hodnoty nezapisuji, jen je ukážu. |
+| **`výsledky`** | Doplnění chybějících výsledků kalendáře: `node scripts/missing-actuals.js --fresh` vypíše události bez actual → agent `vysledky` je dohledá (úřední zdroje, jinak 2 nezávislé zdroje; žádné ForexFactory; od 7. 12. i forecast a revidované previous, `node scripts/missing-fields.js --fresh`, zápis `scripts/fill-calendar-forecasts.js`; Surprise si aplikace dopočítá sama) → hodnoty s vysokou jistotou zapíšu `scripts/fill-calendar-actuals.js` (suchý běh, pak `--apply`), PR do `main` → oznámení Co/Proč/Jak vrátit; nejisté hodnoty nezapisuji, jen je ukážu. |
 | **`analýza GBPNZD`** (jakýkoli z 28 FX párů) | Agent `analyza`: rozbor páru před obchodem (skóre, vývoj skóre, sezóna měsíce, retail, COT, reversal RP+ER, risk, kalendář; co sedí/nesedí). Není to signál. |
 | **`rano`** | Ranní analýza (agent `rano`). Automaticky také každý pracovní den 7:17 Praha s push notifikací. |
 | **`zdraví`** | Jednorázová kontrola zdraví systému (agent `zdravi`): čerstvost dat, workflow, kalendář, Supabase, MT5 konektor. |
