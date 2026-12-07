@@ -1,6 +1,7 @@
 #!/usr/bin/env node
 // Výpis událostí z data/calendar.json, kterým chybí actual / forecast / previous (8 měn), od zadaného dne.
-// Použití: node scripts/missing-fields.js [--from=2026-12-02] [--json] [--fresh]
+// Použití: node scripts/missing-fields.js [--from=2026-12-02] [--days=N] [--json] [--fresh]
+//   --days=N: výhled N dní dopředu (výchozí 1,5 dne; pro nedělní přípravu týdne --days=7)
 //   --fresh: před čtením udělá git fetch + čte origin/main:data/calendar.json
 // Pravidla: actual chybí = událost už vyšla (>=20 min) a má forecast nebo previous;
 //           forecast/previous chybí = jen Medium/High (u Low a projevů je prázdné pole běžné).
@@ -10,12 +11,13 @@ const from = (a.find((x) => x.startsWith("--from=")) || "--from=2026-12-02").sli
 let raw;
 if (has("--fresh")) { try { execSync("git fetch -q origin main", { stdio: "ignore" }); raw = execSync("git show origin/main:data/calendar.json", { maxBuffer: 1 << 28 }).toString(); } catch (e) {} }
 if (!raw) raw = require("fs").readFileSync("data/calendar.json", "utf8");
+const horizonDays = parseFloat((a.find((x) => x.startsWith("--days=")) || "--days=1.5").slice(7));
 const c = JSON.parse(raw), C = ["USD", "EUR", "GBP", "JPY", "CHF", "CAD", "AUD", "NZD"], now = Date.now();
 const SKIP = /speaks|testifies|press conference|minutes|accounts|holiday|statement|auction|bond|bill|note/i;
 const out = [];
 for (const e of c.events) {
   if (!C.includes(e.country) || (e.date || "").slice(0, 10) < from) continue;
-  const t = Date.parse(e.date); if (t > now + 36 * 3600e3) continue; // jen vyšlé a nejbližší den
+  const t = Date.parse(e.date); if (t > now + horizonDays * 86400e3) continue; // jen vyšlé a nejbližší dny (výchozí 1,5)
   const miss = [];
   if (t < now - 20 * 60e3 && !e.actual && (e.forecast || e.previous)) miss.push("actual");
   if ((e.impact === "High" || e.impact === "Medium") && !SKIP.test(e.title)) { if (!e.forecast) miss.push("forecast"); if (!e.previous) miss.push("previous"); }
