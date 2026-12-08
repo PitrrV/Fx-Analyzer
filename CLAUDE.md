@@ -164,3 +164,19 @@ Petr schválil, že hlavní relace (Claude) rozhoduje o dalších agentech a roz
 
 ### Automatické výsledky (plán z 4. 12. 2026, schválil Petr)
 Každý večer (ne–čt 20:15 Praha) naplánuje hlavní relace na následující den kontroly: `node scripts/release-schedule.js --fresh --json` rozdělí události na kontroly **15 min po zveřejnění každé High události** a tři dávky Medium/Low (do 12:00, 12:00–16:00, po 16:00 UTC); pro každou se přes `send_later` naplánuje probuzení, které provede postup zkratky `výsledky`. Nejisté hodnoty se nezapisují; při nenalezení jedno opakování za 20 min. Funguje jen, dokud existuje hlavní relace a dokud se kalendář nestahuje automaticky (časy vydání jsou z posledního stažení).
+
+## graphify
+
+This project has a knowledge graph at graphify-out/ with god nodes, community structure, and cross-file relationships.
+
+Rules:
+- When graphify-out/graph.json exists, use the graph before your first grep, search or source-file read for a codebase question, and put this rule in every subagent prompt that explores code. For a precise structural lookup, run a terse `file:line` command — `graphify def NAME`, `graphify callers NAME` / `graphify callees NAME` (add `--depth 3` for callers of callers), `graphify chain FROM TO`, `graphify importers FILE`, `graphify tests NAME`, or `graphify outline FILE`; `callers` already cross-checks with rg, so do not grep again to confirm. Use `graphify query "<question>"` for a broad question about how a feature spans files. Read raw files only for the lines these commands point to. Use `graphify path "<A>" "<B>"` for relationships and `graphify explain "<concept>"` for focused concepts. When the answer is under a Markdown heading, `graphify section "<heading>"` prints that section's text, so the .md need not be opened. These return a scoped subgraph, usually much smaller than GRAPH_REPORT.md or raw grep output.
+- If graphify-out/wiki/index.md exists, use it for broad navigation instead of raw source browsing.
+- Read graphify-out/GRAPH_REPORT.md only for broad architecture review or when query/path/explain do not surface enough context.
+- After modifying code, run `graphify update .` to keep the graph current (AST-only, no API cost).
+- A committed graphify-out/graph.json is rewritten whole on every build, so a large diff to it in a pull request is expected. Do not flag it as churn or suggest skipping the graph rebuild or its hooks.
+- Rozsah grafu v tomto projektu: pokrývá `engine.js`, `sync.js` a `scripts/`. **`index.html`, `m.html` a `classic.html` (JSX v `<script type="text/babel">`) v grafu NEJSOU** — pro UI a frontend použij běžné vyhledávání (Grep/Read). Co je mimo graf, určuje `.graphifyignore`.
+- Příkaz `graphify` se instaluje setup skriptem prostředí (`pip install graphifyy`). Pokud v relaci chybí, hooky jsou neškodné (`command -v graphify … || true`) a graf se prostě nepoužije.
+
+## UI/UX Pro Max (designový skill)
+Projektový skill `.claude/skills/ui-ux-pro-max/` (zdroj: github.com/nextlevelbuilder/ui-ux-pro-max-skill, MIT). Použij ho při návrhu nebo revizi vzhledu. Změny vzhledu/UI se přesto vždy předem konzultují s Petrem a dělají se zvlášť v `index.html`, `m.html` i `classic.html`.
