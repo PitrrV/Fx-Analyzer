@@ -1,2 +1,8 @@
 __pycache__/
 *.pyc
+
+# Graphify: commitujeme jen graph.json, GRAPH_REPORT.md a manifest.json
+graphify-out/cache/
+graphify-out/graph.html
+graphify-out/.graphify_*
+graphify-out/*.sig

@@ -1,0 +1,7 @@
+# Co do grafu nepatří (data, výzkum, cizí skilly, výstupy)
+data/
+research/
+docs/
+.claude/skills/
+graphify-out/
+Trading Denik/
