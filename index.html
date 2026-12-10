@@ -482,7 +482,8 @@ class FXApp extends React.Component{
         // e.country je kód ZEMĚ (US/EU/CH…), cur je kód MĚNY (USD/EUR/CHF…) — mapovat přes ev2ccy
         const ev=(cal||[]).filter(e=>ev2ccy(e)===cur&&e.actual!=null&&String(e.actual).trim()!==''&&pred(String(e.event||'')));
         if(!ev.length) return null;
-        ev.sort((a,b)=>{const pa=prefer.test(a.event||'')?1:0,pb=prefer.test(b.event||'')?1:0;return (pb-pa)||(new Date(b.time||0)-new Date(a.time||0));});
+        // „Core“ (Core CPI, core inflation) je až poslední volba — hlavní (headline) CPI má přednost, i když vyjde ve stejný čas
+        ev.sort((a,b)=>{const pa=prefer.test(a.event||'')?1:0,pb=prefer.test(b.event||'')?1:0;const ca=/core/i.test(a.event||'')?1:0,cb=/core/i.test(b.event||'')?1:0;const da=String(a.time||'').slice(0,10),db=String(b.time||'').slice(0,10);return (pb-pa)||(da===db?(ca-cb):0)||(new Date(b.time||0)-new Date(a.time||0));});
         const e=ev[0]; return {val:String(e.actual).trim(),date:String(e.time||'').slice(0,10),dir:dirOf(e),title:String(e.event||'')};
       };
       this.CUR.forEach(cur=>{
