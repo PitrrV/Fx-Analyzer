@@ -160,6 +160,7 @@ Petr schválil, že hlavní relace (Claude) rozhoduje o dalších agentech a roz
 | **`kontrola`** | Před nasazením: syntaxe, JSX, `?v=` (agent `kontrola`). |
 | **`shoda`** | Shoda funkcí mezi `index.html`, `m.html`, `classic.html` (agent `shoda`). |
 | **`score`** | Hlídač rychlé změny skóre páru, suchý běh (agent `score`). |
+| **`cot`** | Profesionální zpráva o změnách COT (agent `cot`, skript `scripts/cot-report.js`): co se změnilo, velký pohyb a proč, zajímavé páry. Od 16. 12. 2026 CFTC zveřejňuje 2x týdně (po→st, st→pá). Jen čte, není to signál. |
 | **`ceo`** | Týdenní zpráva: zdraví, rozhodnutí od Petra, priority, rizika (agent `ceo`). |
 
 ### Automatické výsledky (plán z 4. 12. 2026, schválil Petr)
