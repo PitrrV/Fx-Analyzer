@@ -318,26 +318,35 @@ jobs:
       # skriptu). Přesunuto z vlastního workflow, ať se drží stejná zásada jako
       # kalendář/VIX/ropa/AI radar výš — jeden scheduled trigger na účtu, ne
       # další (GitHub s víc registrovanými cronů měl reálně nespolehlivé spouštění).
-      # Nový COT report (úterní data) CFTC zveřejní v pátek 19:30 UTC — vlastní
-      # cot.yml běží denně 13:30 UTC, takže se do appky dostal až ~18–21 h po
-      # zveřejnění (a GitHub cron je navíc nespolehlivý). Tenhle krok běží na
-      # 15min mřížce data-refresh (Supabase) a zapne se JEN když už má být venku
-      # další report: poslední týden v cot_hist.json + 10 dní (= pátek) 19:45 UTC.
-      # Jakmile nový týden dorazí, do dalšího pátku se přeskakuje; při svátku
-      # (zpožděný report) prostě zkouší dál každých 15 min. Skripty jsou
-      # idempotentní (commit jen při změně).
-      - name: "COT: páteční report hned po zveřejnění"
+      # Od 16. 12. 2026 CFTC zveřejňuje COT DVAKRÁT týdně: ve středu pondělní pozice
+      # a v pátek středeční pozice, vždy 15:30 ET (19:30 UTC v létě, 20:30 UTC v zimě;
+      # 19:45 UTC pokrývá obojí). Denní cot.yml (13:30 UTC, GitHub cron s hodinami
+      # zpoždění) nový report dostal do appky jen shodou okolností. Tenhle krok běží
+      # na 15min mřížce data-refresh a zapne se JEN když už má být venku report,
+      # který cot_hist.json ještě nemá: poslední středa/pátek 19:45 UTC → očekávané
+      # datum pozic = ten den − 2 dny (st→po, pá→st). Zkouší hned po zveřejnění, pak
+      # ~1× za hodinu (každý 4. běh mřížky), nejdéle 4 dny (potom převezme cot.yml);
+      # při svátku (zpožděný report) tedy zkouší dál. Jakmile nový záznam dorazí,
+      # přeskakuje se. Skripty jsou idempotentní (commit jen při změně).
+      - name: "COT: report po zveřejnění (st + pá)"
         id: cotdue
         run: |
           node -e '
-          const w=Object.keys(JSON.parse(require("fs").readFileSync("data/cot_hist.json","utf8")).weeks).sort().pop();
-          const due=Date.parse(w+"T19:45:00Z")+10*86400000;
-          console.log("poslední COT týden",w,"· další report očekáván od",new Date(due).toISOString());
-          // Hned po zveřejnění, pak ~1× za hodinu (každý 4. běh 15min mřížky), nejdéle 4 dny
-          // (potom převezme denní cot.yml) — dřív každých 15 min, při výpadku CFTC 50 000 řádků.
-          const since=Date.now()-due, slot=Math.floor(since/900000);
-          const run=since>=0&&since<4*86400000&&slot%4===0;
-          console.log("COT krok:",run?"spustit":"přeskočit","(slot "+slot+")");
+          const keys=Object.keys(JSON.parse(require("fs").readFileSync("data/cot_hist.json","utf8")).weeks).sort();
+          const last=keys.pop(), now=Date.now();
+          let rel=null;
+          for(let d=0;d<=7;d++){
+            const t=new Date(now-d*86400000), dow=t.getUTCDay();
+            if(dow!==3&&dow!==5) continue;
+            const at=Date.UTC(t.getUTCFullYear(),t.getUTCMonth(),t.getUTCDate(),19,45);
+            if(at<=now&&(!rel||at>rel.at)) rel={at:at,asof:new Date(at-2*86400000).toISOString().slice(0,10)};
+          }
+          let run=false;
+          if(rel){
+            const since=now-rel.at, slot=Math.floor(since/900000);
+            run=last<rel.asof&&since<4*86400000&&slot%4===0;
+            console.log("poslední COT záznam",last,"· očekáváno",rel.asof,"od",new Date(rel.at).toISOString(),"· COT krok:",run?"spustit":"přeskočit","(slot "+slot+")");
+          }
           require("fs").appendFileSync(process.env.GITHUB_OUTPUT,"due="+(run?"1":"0")+"\n");'
       - name: "Stáhnout COT (FX, US100, zlato)"
         if: steps.cotdue.outputs.due == '1'
