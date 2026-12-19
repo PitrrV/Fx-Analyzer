@@ -26,8 +26,8 @@ jobs:
         run: |
           git config user.name "research-bot"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          if [ -n "$(git status --porcelain data/research/ohlc)" ]; then
-            git add data/research/ohlc
+          if [ -n "$(git status --porcelain data/research/ohlc data/research/ohlc_h1)" ]; then
+            git add data/research/ohlc data/research/ohlc_h1
             git commit -m "chore: research OHLC (H4/D1) [skip ci]"
             for i in 1 2 3 4 5; do
               git pull --rebase origin main

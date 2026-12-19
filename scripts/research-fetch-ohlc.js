@@ -10,6 +10,9 @@
 const fs = require("fs");
 const path = require("path");
 const OUT = path.join(__dirname, "..", "data", "research", "ohlc");
+// H1 (hodinové bary) od 1. 9. 2026 pro intradenní zpětný test kategorií signálů (research/backtest_kategorie)
+const OUT_H1 = path.join(__dirname, "..", "data", "research", "ohlc_h1");
+const H1_FROM = Date.UTC(2026, 8, 1) / 1000;
 
 const FX = ["EURUSD","USDJPY","GBPUSD","AUDUSD","USDCAD","USDCHF","NZDUSD","EURGBP","EURCHF","EURAUD","EURCAD","EURJPY","EURNZD",
   "GBPCHF","GBPJPY","GBPAUD","GBPCAD","GBPNZD","AUDCAD","AUDJPY","AUDNZD","AUDCHF","NZDCAD","NZDJPY","NZDCHF","CADJPY","CADCHF","CHFJPY"];
@@ -50,12 +53,14 @@ async function fetchH1(ticker) {
 
 async function main() {
   fs.mkdirSync(OUT, { recursive: true });
+  fs.mkdirSync(OUT_H1, { recursive: true });
   const meta = { generated: new Date().toISOString(), source: "Yahoo Finance chart API, interval=60m", h4Anchor: "UTC 00/04/08/12/16/20", d1Anchor: "UTC den", symbols: {} };
   for (const s of SYMBOLS) {
     const h1 = await fetchH1(s.ticker);
     if (!h1 || h1.length < 1000) { meta.symbols[s.name] = { ok: false, bars: h1 ? h1.length : 0 }; console.log(s.name, "NEÚSPĚCH"); continue; }
     const h4 = aggregate(h1, H4S, 3), d1 = aggregate(h1, DAY, 12);
     fs.writeFileSync(path.join(OUT, s.name + ".json"), JSON.stringify({ pair: s.name, h4: pack(h4), d1: pack(d1) }));
+    fs.writeFileSync(path.join(OUT_H1, s.name + ".json"), JSON.stringify({ pair: s.name, h1: pack(h1.filter((r) => r.t >= H1_FROM).map((r) => ({ ...r, n: 1 }))) }));
     meta.symbols[s.name] = { ok: true, h1Bars: h1.length, h4Bars: h4.length, d1Bars: d1.length, from: new Date(h1[0].t * 1000).toISOString(), to: new Date(h1[h1.length - 1].t * 1000).toISOString() };
     console.log(s.name, "OK", h4.length, "H4,", d1.length, "D1");
     await new Promise((r) => setTimeout(r, 400));
