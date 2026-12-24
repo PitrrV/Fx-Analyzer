@@ -78,15 +78,17 @@ async function fetchLiveVix() {
 
 // VIX úroveň + 5denní změna → risk-on/neutral/risk-off. Prahy jsou tržní konvence
 // (<15 klid, >20 zvýšené obavy), NE zpětně testované — stejný princip jako zbytek
-// enginu (viz classifyRegime ve Fundamet-app/scripts/market-regime.mjs).
-function classifyRegime(rows) {
+// enginu (viz classifyRegime ve Fundamet-app/scripts/market-regime.mjs). Hystereze
+// u RISK_ON: vstup pod 14,5, výstup až od 15,5 (24. 12. 2026 se VIX kolem 15 několikrát
+// přepnul a otočil směr čtyřem párům). Hranice 20 a pětidenní změna beze změny.
+function classifyRegime(rows, prevRegime) {
   const latest = rows[rows.length - 1];
   const fiveDaysAgo = rows[rows.length - 6];
   const change5d = latest.value - fiveDaysAgo.value;
   const pctChange5d = fiveDaysAgo.value > 0 ? (change5d / fiveDaysAgo.value) * 100 : 0;
   let regime = "NEUTRAL";
   if (latest.value > 20 || pctChange5d > 15) regime = "RISK_OFF";
-  else if (latest.value < 15 && pctChange5d < 5) regime = "RISK_ON";
+  else if (latest.value < (prevRegime === "RISK_ON" ? 15.5 : 14.5) && pctChange5d < 5) regime = "RISK_ON";
   return {
     vix: Math.round(latest.value * 100) / 100,
     vix5dChange: Math.round(change5d * 100) / 100,
@@ -109,10 +111,10 @@ function classifyRegime(rows) {
     if (last.date === tradeDate) last.value = liveVix;
     else if (last.date < tradeDate) rows.push({ date: tradeDate, value: liveVix });
   }
-  const { vix, vix5dChange, regime } = classifyRegime(rows);
-
   let prev = null;
   try { prev = JSON.parse(fs.readFileSync("data/vix.json", "utf8")); } catch (e) {}
+  const prevAge = prev ? Date.now() - Date.parse(prev.updated) : NaN;
+  const { vix, vix5dChange, regime } = classifyRegime(rows, prevAge < 96 * 3600000 ? prev.regime : "NEUTRAL");
   if (prev && prev.vix === vix && prev.vix5dChange === vix5dChange && prev.regime === regime) {
     console.log("VIX beze změny (" + vix + ", " + regime + "), nepřepisuji.");
     process.exit(0);
