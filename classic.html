@@ -506,7 +506,7 @@ function PairRow({p,rank,selected,onClick,forecast,aiData,dailyState,note,isFav,
   const statusColor=(dailyState&&dailyState.color)||ac;
   // Jednotné prahy s PC/mobilem (dřív tu byly vlastní >=5/>=2.5) — viz BAND_THRESHOLDS v engine.js
   const bandName=(typeof getDiffBand==="function")?getDiffBand(p.diff):null;
-  const band=bandName==="silný"?{l:"SILNÝ",c:"#2ed3a0",bg:"rgba(46,211,160,.12)"}:bandName==="sweetspot"?{l:"SWEETSPOT",c:"#d29922",bg:"rgba(210,153,34,.12)"}:{l:"SLABÝ",c:"#8b93a3",bg:"rgba(139,147,163,.1)"};
+  const band=bandName==="silný"?{l:"VELKÝ ROZDÍL",c:"#2ed3a0",bg:"rgba(46,211,160,.12)"}:bandName==="sweetspot"?{l:"STŘEDNÍ ROZDÍL",c:"#d29922",bg:"rgba(210,153,34,.12)"}:{l:"MALÝ ROZDÍL",c:"#8b93a3",bg:"rgba(139,147,163,.1)"};
   const mono={fontFamily:"'JetBrains Mono',monospace"};
   // Samostatný 24h Δ ukazatel páru — žádný vliv na p.diff/skóre/rank.
   let d24=null;
@@ -968,7 +968,7 @@ function CalibrationBadge(){
     const b=robust.slice().sort((a,x)=>(x.pf||0)-(a.pf||0))[0];
     return <span title={"COT-diff složka samostatně; celý engine se kalibruje z data/engine_hist.json. Přepočet "+when} style={{color:"#d29922",cursor:"help"}}>⚡ COT-diff kalibrace: |diff|≥{b.diff}, {b.horizon}t → WR {b.wr}% PF {b.pf} (robustní, {when})</span>;
   }
-  return <span title={"Žádná kombinace prahu a horizontu nemá PF>1 v obou polovinách období (vstup až po publikaci reportu). Pásma SLABÝ/SWEETSPOT/SILNÝ ber jako orientační heuristiku. Přepočet "+when} style={{color:"#8b949e",cursor:"help"}}>ℹ COT-diff sám o sobě aktuálně edge neukazuje ({when}) — pásma jsou heuristika</span>;
+  return <span title={"Žádná kombinace prahu a horizontu nemá PF>1 v obou polovinách období (vstup až po publikaci reportu). Pásma „malý/střední/velký rozdíl“ ber jako orientační heuristiku. Přepočet "+when} style={{color:"#8b949e",cursor:"help"}}>ℹ COT-diff sám o sobě aktuálně edge neukazuje ({when}) — pásma jsou heuristika</span>;
 }
 function CalendarEventRow({e,compact=false,onSetManual}){
   const dt=evDate(e);
@@ -1418,8 +1418,8 @@ function DailyBriefPanel({pair,scores,calData,upcoming,positions,onPosition}){
       {posTxt&&<div style={{fontSize:12,color:conflict?"#ffb3b3":"#d6c089",lineHeight:1.5,marginBottom:6,background:"rgba(255,255,255,.04)",borderRadius:6,padding:"6px 8px"}}>🎯 {posTxt}</div>}
       {c.hasData&&(mk(pair.base,c.stB)||mk(pair.quote,c.stQ))&&
         <div style={{fontSize:11,color:"#8b949e",lineHeight:1.6,borderTop:"1px solid rgba(255,255,255,.06)",paddingTop:6}}>
-          {mk(pair.base,c.stB)&&<div>{mk(pair.base,c.stB)} <b style={{color:lc(c.stB.score)}}>({c.stB.score>0?"+":""}{c.stB.score})</b></div>}
-          {mk(pair.quote,c.stQ)&&<div>{mk(pair.quote,c.stQ)} <b style={{color:lc(c.stQ.score)}}>({c.stQ.score>0?"+":""}{c.stQ.score})</b></div>}
+          {mk(pair.base,c.stB)&&<div>{mk(pair.base,c.stB)} <b style={{color:lc(c.stB.score)}}>({c.stB.score>0?"+":""}{c.stB.score} · {c.stB.count} zpr.)</b></div>}
+          {mk(pair.quote,c.stQ)&&<div>{mk(pair.quote,c.stQ)} <b style={{color:lc(c.stQ.score)}}>({c.stQ.score>0?"+":""}{c.stQ.score} · {c.stQ.count} zpr.)</b></div>}
         </div>}
     </div>
   );
@@ -2410,7 +2410,7 @@ function DailyBriefBar({pairs,scores,calData,upcoming,inline,positions}){
         {Object.entries(rel).map(([c,st])=>{
           const col=st.score>0.5?"#2ed3a0":st.score<-0.5?"#ff4d4d":"#8b949e";
           const dot=st.score>0.5?"🟢":st.score<-0.5?"🔴":"⚪";
-          return <div key={c} style={{fontSize:12,color:"#c9d1d9",marginBottom:2}}>{dot} <b>{FLAGS[c]} {c}</b> — {st.items.map(i=>i.event+" "+(i.beat?"BEAT":"MISS")).slice(0,3).join(", ")} <b style={{color:col}}>({st.score>0?"+":""}{st.score})</b></div>;
+          return <div key={c} style={{fontSize:12,color:"#c9d1d9",marginBottom:2}}>{dot} <b>{FLAGS[c]} {c}</b> — {st.items.map(i=>i.event+" "+(i.beat?"BEAT":"MISS")).slice(0,3).join(", ")} <b style={{color:col}}>({st.score>0?"+":""}{st.score} · {st.count} zpr.)</b></div>;
         })}
         {conflictPairs.length>0&&<div style={{fontSize:12,color:"#ffb3b3",marginTop:4}}>→ <b>{conflictPairs.map(p=>p.pair).join(", ")}</b>: dnes krátkodobě PROTI 14d biasu — vstupy ve směru biasu dnes nehledat.</div>}
       </div>}
@@ -2588,9 +2588,9 @@ function JournalTab({journal,scores,pairs,calData,upcoming,aiAnalyses,selected,o
           <SliceBar label="Conviction ★3+" s={byConvHi}/>
           <SliceBar label="Conviction ★0–2" s={byConvLo}/>
           <div style={{height:8}}/>
-          <SliceBar label="Sweetspot 2–3" s={bandSweet}/>
-          <SliceBar label="Silný 3+" s={bandStrong}/>
-          <SliceBar label="Slabý <2" s={bandWeak}/>
+          <SliceBar label="Střední rozdíl 2–3" s={bandSweet}/>
+          <SliceBar label="Velký rozdíl 3+" s={bandStrong}/>
+          <SliceBar label="Malý rozdíl <2" s={bandWeak}/>
           <div style={{height:8}}/>
           <SliceBar label="Whitelist páry" s={listWhite}/>
           <SliceBar label="Greylist páry" s={listGrey}/>
@@ -2925,7 +2925,7 @@ function BacktestTab({avKey,cotData}){
             průměr <b style={{color:result.best.avg>=0?"#2ed3a0":"#ff4d4d"}}>{result.best.avg>0?"+":""}{result.best.avg?.toFixed(2)}%</b> / obchod · n={result.best.n}
           </div>
           <div style={{fontSize:11,color:"#8b949e",marginTop:6}}>
-            Engine teď rankuje páry podle <code>diff</code> a „SLABÝ" značí <code>diff&lt;2</code>. Porovnej s řádkem diff=2 v tabulce níž — uvidíš, jestli je práh dobře nastavený.
+            Engine teď rankuje páry podle <code>diff</code> a „malý rozdíl“ značí <code>diff&lt;2</code>. Porovnej s řádkem diff=2 v tabulce níž — uvidíš, jestli je práh dobře nastavený.
           </div>
         </div>}
 

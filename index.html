@@ -1029,7 +1029,7 @@ class FXApp extends React.Component{
         const pick=(label,st)=>(st&&st.n>=3)?{label,n:st.n,wr:st.wr,pf:st.pf==null?null:+st.pf.toFixed(2),avgR:st.avgR==null?null:+st.avgR.toFixed(2)}:null;
         journalEdgeSummary=[
           pick('conviction 3-5★',je.byConvHi),pick('conviction 0-2★',je.byConvLo),
-          pick('pásmo sweetspot',je.bandSweet),pick('pásmo silný',je.bandStrong),pick('pásmo slabý',je.bandWeak),
+          pick('pásmo střední rozdíl',je.bandSweet),pick('pásmo velký rozdíl',je.bandStrong),pick('pásmo malý rozdíl',je.bandWeak),
           pick('whitelist pár',je.listWhite),pick('greylist pár',je.listGrey),pick('blacklist pár',je.listBlack),
           pick('obchod proti dennímu konfliktu',je.vsConflict),pick('obchod bez konfliktu',je.vsClear),
         ].filter(Boolean);
@@ -1801,18 +1801,13 @@ class FXApp extends React.Component{
     let rp=null,er=null; try{ if(p.isGold){rp=getGoldRangePosition(10); er=getGoldEfficiencyRatio(10);} else if(p.isUS100){rp=getUS100RangePosition(10); er=getUS100EfficiencyRatio(10);} else {rp=getRangePosition(p.pair,10); er=getEfficiencyRatio(p.pair,10);} }catch(e){}
     if(!rp||!er) return null;
     const diff=(sb.score||0)-(sq.score||0), NEUTRAL=0.3;
-    const bandPF=(type,e)=>{ const bands=type==='SHORT'?[[0.5,0.65,1.19],[0.65,0.8,1.37],[0.8,1.01,2.45]]:[[0.2,0.35,1.66],[0.35,0.5,1.39],[0.5,0.65,1.64]];
-      const b=bands.find(([lo,hi])=>e>=lo&&e<hi)||bands[bands.length-1]; return b[2]; };
     // COT kontext — NE "souhlasí fundament se směrem" (to je fundBucket výš),
     // ale JAK SILNÉ/SLABÉ jsou obě měny páru vůči VLASTNÍ 2leté COT historii
     // (cotPct — getCOTPercentile, ne absolutní skóre, to je mezi měnami
-    // nesrovnatelně zešikmené). Zdroj: scripts/audcheck backtest nad celým
-    // 2letým oknem (1321 nefiltrovaných epizod) — SILNÁ-vs-SLABÁ (čistá
-    // divergence) 74,3 %/PF 2,66 > SLABÁ-vs-SLABÁ 68,5 %/PF 1,52 ≈ SILNÁ-vs-
-    // SILNÁ 68,9 %/PF 1,30. A uvnitř SILNÁ-vs-SLABÁ: obchod jedoucí PROTI
-    // té nahuštěné COT pozici (kontrariánsky) 78,3 %/PF 4,13 > obchod jedoucí
-    // S divergencí 70,1 %/PF 1,75 — ověřeno robustně (1./2. půlka okna i
-    // LONG/SHORT zvlášť, rozložené přes ~20 párů). Čistě informativní tag,
+    // nesrovnatelně zešikmené). Původní zdroj: scripts/audcheck backtest nad
+    // 2letým oknem; úspěšnosti a PF z něj se NEzobrazují (audit 24. 12. 2026: vznikly
+    // v ladicím okně, mimo něj hrana neprokázaná, viz RPER_OUT_OF_WINDOW v engine.js).
+    // Tag je čistě popisný, bez barevného hodnocení variant. Čistě informativní tag,
     // signál NEfiltruje ani neovlivňuje (na rozdíl od fundBucketu dřív, co se
     // ukázalo škodit — viz komentář výš).
     const cotCtxFor=(type)=>{
@@ -1822,15 +1817,15 @@ class FXApp extends React.Component{
         const expectBaseUp=bC==='STRONG';
         const agrees=expectBaseUp?type==='LONG':type==='SHORT';
         return agrees
-          ? {combo:'divergenceAgree',agrees:true,label:'COT: s divergencí',note:'Obchod jede SE směrem, který COT vlastní historie ukazuje jako silnější/slabší (2y backtest: 74,3 % / PF 1,75).'}
-          : {combo:'divergenceContra',agrees:false,label:'COT: proti divergenci (kontrarián)',note:'Obchod jede PROTI nahuštěné COT pozici — v 2y backtestu tahle kombinace vycházela nejlépe (78,3 % / PF 4,13).'};
+          ? {combo:'divergenceAgree',agrees:true,label:'COT: s divergencí',note:'Obchod jede SE směrem, který COT vlastní historie ukazuje jako silnější/slabší.'}
+          : {combo:'divergenceContra',agrees:false,label:'COT: proti divergenci (kontrarián)',note:'Obchod jede PROTI nahuštěné COT pozici (kontrariánský směr).'};
       }
-      if(bC==='STRONG'&&qC==='STRONG') return {combo:'bothStrong',agrees:null,label:'COT: obě silné',note:'Obě měny COT-silné vůči vlastní historii — slabší kombinace v backtestu (68,9 % / PF 1,30).'};
-      if(bC==='WEAK'&&qC==='WEAK') return {combo:'bothWeak',agrees:null,label:'COT: obě slabé',note:'Obě měny COT-slabé vůči vlastní historii — slabší kombinace v backtestu (68,5 % / PF 1,52).'};
+      if(bC==='STRONG'&&qC==='STRONG') return {combo:'bothStrong',agrees:null,label:'COT: obě silné',note:'Obě měny jsou COT-silné vůči vlastní historii.'};
+      if(bC==='WEAK'&&qC==='WEAK') return {combo:'bothWeak',agrees:null,label:'COT: obě slabé',note:'Obě měny jsou COT-slabé vůči vlastní historii.'};
       return null;
     };
-    if(rp.rp>=0.8&&er.er>0.5){ return {type:'SHORT',rp:rp.rp,er:er.er,diff,pf:bandPF('SHORT',er.er),fundBucket:diff>NEUTRAL?'proti':diff<-NEUTRAL?'souhlas':'neutral',cotContext:cotCtxFor('SHORT')}; }
-    if(rp.rp<=0.2&&er.er>=0.2&&er.er<0.65){ return {type:'LONG',rp:rp.rp,er:er.er,diff,pf:bandPF('LONG',er.er),fundBucket:diff<-NEUTRAL?'proti':diff>NEUTRAL?'souhlas':'neutral',cotContext:cotCtxFor('LONG')}; }
+    if(rp.rp>=0.8&&er.er>0.5){ return {type:'SHORT',rp:rp.rp,er:er.er,diff,fundBucket:diff>NEUTRAL?'proti':diff<-NEUTRAL?'souhlas':'neutral',cotContext:cotCtxFor('SHORT')}; }
+    if(rp.rp<=0.2&&er.er>=0.2&&er.er<0.65){ return {type:'LONG',rp:rp.rp,er:er.er,diff,fundBucket:diff<-NEUTRAL?'proti':diff>NEUTRAL?'souhlas':'neutral',cotContext:cotCtxFor('LONG')}; }
     return null;
   }
   // "COT vs Retail" karta — vytažená z renderDetail() do vlastní metody, ať ji
@@ -1871,7 +1866,7 @@ class FXApp extends React.Component{
     let rp=null,er=null; try{ if(p.isGold){rp=getGoldRangePosition(10); er=getGoldEfficiencyRatio(10);} else if(p.isUS100){rp=getUS100RangePosition(10); er=getUS100EfficiencyRatio(10);} else {rp=getRangePosition(p.pair,10); er=getEfficiencyRatio(p.pair,10);} }catch(e){}
     if(!rp&&!er) return null;
     const sig=self.getRPERSignal(p,sb,sq);
-    const verdict=sig?(sig.type==='SHORT'?{t:'SILNÝ SHORT',c:T.red,bg:'rgba(242,96,110,.07)'}:{t:'SILNÝ LONG',c:T.green,bg:'rgba(46,211,160,.07)'}):{t:'ŽÁDNÝ SIGNÁL',c:T.faint,bg:'transparent'};
+    const verdict=sig?(sig.type==='SHORT'?{t:'SIGNÁL SHORT',c:T.red,bg:'rgba(242,96,110,.07)'}:{t:'SIGNÁL LONG',c:T.green,bg:'rgba(46,211,160,.07)'}):{t:'ŽÁDNÝ SIGNÁL',c:T.faint,bg:'transparent'};
     // "Trvá už X dní" — ze serverového data/bias_alert_state.json (stejné pro
     // všechna zařízení, viz getRPERSince v engine.js). since.type musí sedět
     // s dnešním sig.type, jinak jde o starší záznam z PŘEDCHOZÍHO signálu
@@ -1902,7 +1897,7 @@ class FXApp extends React.Component{
           sinceInfo&&h('span',{title:'Vzniklo '+sinceInfo.dateLbl,style:self.mono({fontSize:10.5,fontWeight:700,color:T.dim,background:'#0c0f16',border:'1px solid #232b3d',borderRadius:7,padding:'5px 10px',whiteSpace:'nowrap'})},'⏱ '+(sinceInfo.days<1?'dnes':sinceInfo.days===1?'1 den':sinceInfo.days<5?sinceInfo.days+' dny':sinceInfo.days+' dní')),
           h('span',{style:{fontSize:11,fontWeight:800,letterSpacing:'.04em',color:verdict.c,background:sig?verdict.c+'1c':'#0c0f16',border:'1px solid '+(sig?verdict.c+'44':'#232b3d'),borderRadius:7,padding:'5px 12px',whiteSpace:'nowrap'}},verdict.t))),
       h('div',{style:{display:'grid',gridTemplateColumns:'1fr 1fr',gap:20}},rpBar||h('div'),erBar||h('div',{style:{fontSize:10.5,color:T.faint}},'Málo cenové historie pro ER.')),
-      sig?(()=>{ const priceTxt=sig.type==='SHORT'?('Cena je na vrcholu 10d rozpětí a dostala se tam hladce (ER '+sig.er.toFixed(2)+') — historicky fade zóna (PF '+sig.pf.toFixed(2)+' pro tohle ER pásmo). '):('Cena je na dně 10d rozpětí s přiměřeným ER ('+sig.er.toFixed(2)+', ne chaos, ne panika) — historicky fade zóna (PF '+sig.pf.toFixed(2)+' pro tohle ER pásmo). ');
+      sig?(()=>{ const priceTxt=sig.type==='SHORT'?('Cena je na vrcholu 10d rozpětí a dostala se tam hladce (ER '+sig.er.toFixed(2)+') — technická zóna pro fade. '):('Cena je na dně 10d rozpětí s přiměřeným ER ('+sig.er.toFixed(2)+', ne chaos, ne panika) — technická zóna pro fade. ');
         const isProti=sig.fundBucket==='proti', isSouhlas=sig.fundBucket==='souhlas';
         // Holý fakt, žádné tvrzení o tom, co to znamená pro úspěšnost — zpětné
         // testy na reálných datech ukázaly, že se to otáčí podle okna/zdroje
@@ -1911,11 +1906,12 @@ class FXApp extends React.Component{
         // "silnější"/"rizikovější", jen ukazuje číslo.
         const fundTxt=isProti?('Fundament s tímhle '+sig.type+'em nesouhlasí (sám zůstává '+(sig.type==='SHORT'?'bullish':'bearish')+', '+self.sgn(sig.diff)+').'):isSouhlas?('Fundament s tímhle '+sig.type+'em naopak souhlasí ('+self.sgn(sig.diff)+').'):('Fundament je neutrální ('+self.sgn(sig.diff)+').');
         const cc=sig.cotContext;
-        const ccCol=cc?(cc.agrees===false?T.green:cc.agrees===true?T.amber:T.faint):null;
+        const ccCol=cc?T.dim:null; // jedna neutrální barva: žádná varianta nesmí vypadat jako lepší
         return h('div',null,
         h('div',{style:{display:'flex',alignItems:'center',gap:10,background:verdict.c+'16',border:'1px solid '+verdict.c+'44',borderRadius:10,padding:'11px 14px',marginTop:14}},
         h('span',{style:{fontSize:16,flex:'none'}},'🎯'),
-        h('span',{style:{fontSize:13,fontWeight:700,color:T.text,lineHeight:1.5}},priceTxt,fundTxt,' → ',h('b',{style:{color:verdict.c}},'POTVRZENO.'))),
+        h('span',{style:{fontSize:13,fontWeight:700,color:T.text,lineHeight:1.5}},priceTxt,fundTxt,' → ',h('b',{style:{color:verdict.c}},'podmínky splněny.'))),
+        h('div',{style:{fontSize:11.5,color:T.dim,lineHeight:1.55,marginTop:8}},typeof rperHonestText==='function'?rperHonestText(sig.type):''),
         cc&&h('div',{style:{display:'flex',alignItems:'flex-start',gap:10,background:ccCol+'14',border:'1px solid '+ccCol+'3c',borderRadius:10,padding:'10px 14px',marginTop:9}},
         h('span',{style:{fontSize:15,flex:'none'}},'📊'),
         h('div',null,
@@ -2020,7 +2016,7 @@ class FXApp extends React.Component{
   flipInfo(pairId){ return (this._flips||[]).find(f=>f.pair===pairId)||null; }
   flipBanner(p){ const self=this,h=this.h,T=this.tok; const f=this.flipInfo(p.pair); if(!f) return null;
     const toBuy=f.to==='BUY'; const col=toBuy?T.green:T.red; const drv=f.driverItems&&f.driverItems[0];
-    const strength=Math.abs(p.diff); const strTxt=strength>=3?'silný':strength>=2?'střední':'zatím slabý';
+    const strength=Math.abs(p.diff); const strTxt=strength>=3?'velký rozdíl':strength>=2?'střední rozdíl':'zatím malý rozdíl';
     return h('div',{style:Object.assign(self.card({padding:'14px 18px',background:'rgba(232,171,63,.07)',borderColor:T.amber+'44',borderLeft:'3px solid '+T.amber}),{order:-4})},
       h('div',{style:{display:'flex',alignItems:'center',gap:9,flexWrap:'wrap'}},
         h('span',{style:{fontSize:11,fontWeight:800,letterSpacing:'.04em',color:T.amber,background:T.amber+'1c',border:'1px solid '+T.amber+'44',borderRadius:7,padding:'4px 10px'}},'⚡ OTOČENÍ BIASU'),
@@ -2146,7 +2142,7 @@ class FXApp extends React.Component{
               h('svg',{width:22,height:22,viewBox:'0 0 24 24',fill:'none',stroke:T.violet,strokeWidth:1.8},h('circle',{cx:9,cy:9,r:6}),h('circle',{cx:15,cy:15,r:6}))),
             h('div',null,h('div',{style:{display:'flex',alignItems:'baseline',gap:10,flexWrap:'wrap'}},h('span',{style:self.mono({fontSize:22,fontWeight:800,letterSpacing:'-.01em',color:'#eef1f6'})},p.pair),h('span',{style:{fontSize:13,color:T.dim}},(self.NAMES[p.base]||p.base)+' / '+(self.NAMES[p.quote]||p.quote))),h('div',{style:{display:'flex',alignItems:'center',gap:8,marginTop:7}},h('span',{style:{fontFamily:"'JetBrains Mono',monospace",fontSize:12,fontWeight:700,color:ac,background:buy?'rgba(46,211,160,.14)':'rgba(242,96,110,.14)',border:'1px solid '+(buy?'rgba(46,211,160,.4)':'rgba(242,96,110,.4)'),borderRadius:7,padding:'3px 10px',boxShadow:'0 0 14px '+(buy?'rgba(46,211,160,.22)':'rgba(242,96,110,.22)')}},p.dir),h('span',{style:{fontSize:11,color:self.statusColor(p.status)}},'● '+self.statusLabel(p.status))))),
           h('div',{style:{textAlign:'right'}},h('div',{style:self.mono({fontSize:40,fontWeight:800,color:ac,lineHeight:.9,textShadow:'0 0 26px '+ac+'55'})},(buy?'+':'−')+p.diff.toFixed(1)),h('div',{style:{fontSize:10,color:T.faint,marginTop:6,letterSpacing:'.1em'}},'SKÓRE'),h('div',{style:{fontSize:10,color:T.faint,letterSpacing:'.1em'}},'DIFERENCIÁL'))),
-        h('div',{style:{position:'relative',display:'flex',borderTop:'1px solid #1b2130'}},stat('Conviction',h('span',{style:{color:T.amber,letterSpacing:'1px'}},stars(p.conv)),null,p.conv+' / 5 faktorů'),stat('14d výhled',p.prob+'%',probC,p.fdir+(p.fdir!==p.dir?' (≠ bias)':' výhled')+(p.calKnown===false?' · ⚠ kalendář neúplný':'')),stat('CBDI páru',(pairCbdi!=null?pairCbdi:'—')+'/100',(pairCbdi!=null&&pairCbdi>60)?T.green:T.amber,'CB divergence '+p.base+' vs '+p.quote+' (ne celý koš)'),stat(p.base+' skóre',self.sgn(sb.score),self.scol(sb.score),sb.cb),stat(p.quote+' skóre',self.sgn(sq.score),self.scol(sq.score),sq.cb))),
+        h('div',{style:{position:'relative',display:'flex',borderTop:'1px solid #1b2130'}},stat('Conviction',h('span',{style:{color:T.amber,letterSpacing:'1px'}},stars(p.conv)),null,p.conv+' / 5 · shoda faktorů'),stat('14d výhled',p.prob+'%',probC,p.fdir+(p.fdir!==p.dir?' (≠ bias)':' výhled')+(p.calKnown===false?' · ⚠ kalendář neúplný':'')),stat('CBDI páru',(pairCbdi!=null?pairCbdi:'—')+'/100',(pairCbdi!=null&&pairCbdi>60)?T.green:T.amber,'CB divergence '+p.base+' vs '+p.quote+' (ne celý koš)'),stat(p.base+' skóre',self.sgn(sb.score),self.scol(sb.score),sb.cb),stat(p.quote+' skóre',self.sgn(sq.score),self.scol(sq.score),sq.cb))),
       this.renderPairCharts(p),
       isCAD&&this.renderOilPanel(p),
       h('div',{style:{display:'grid',gridTemplateColumns:'1fr 1fr',gap:16,alignItems:'start'}},
@@ -2424,7 +2420,7 @@ class FXApp extends React.Component{
             relKeys.map(c=>{ const st=rel[c],col=st.score>0.5?T.green:st.score<-0.5?T.red:T.dim;
               return h('div',{key:c,style:{fontSize:11.5,color:T.dim,lineHeight:1.5}},
                 h('b',{style:{color:T.text}},(FLAGS[c]||'')+' '+c),' — '+st.items.map(i=>i.event+' '+(i.beat?'BEAT':'MISS')).slice(0,3).join(', ')+' ',
-                h('b',{style:self.mono({color:col})},'('+(st.score>0?'+':'')+st.score+')'));
+                h('b',{style:self.mono({color:col})},'('+(st.score>0?'+':'')+st.score+' · '+st.count+' '+(st.count===1?'zpráva':st.count<5?'zprávy':'zpráv')+')'));
             })):null,
           confl.length?h('div',{style:{display:'flex',flexDirection:'column',gap:6,marginBottom:upc.length?10:0}},confl.map(p=>h('div',{key:p.pair,style:{display:'flex',alignItems:'center',gap:8,fontSize:11.5}},h('span',{style:{width:7,height:7,borderRadius:'50%',background:T.red,flex:'none'}}),h('b',{style:self.mono({fontSize:12})},p.pair),h('span',{style:{color:T.dim}},'dnešní data jdou proti '+p.dir+' biasu')))):null,
           upc.length?h('div',{style:{display:'flex',flexDirection:'column',gap:6}},upc.map(p=>h('div',{key:p.pair,style:{display:'flex',alignItems:'center',gap:8,fontSize:11.5}},h('span',{style:{width:7,height:7,borderRadius:'50%',background:T.amber,flex:'none'}}),h('b',{style:self.mono({fontSize:12})},p.pair),h('span',{style:{color:T.dim}},'dnes velký event — bias zatím nepotvrzený')))):null);
@@ -2515,7 +2511,7 @@ class FXApp extends React.Component{
       h('div',{style:{display:'grid',gridTemplateColumns:'repeat(auto-fit,minmax(420px,1fr))',gap:16,alignItems:'start'}},
       je.hasCtx&&h('div',{style:self.card({padding:'18px 20px'})},self.ptitle('Ověření edge','WR podle kontextu appky — nové obchody si kontext uloží samy'),
         this.sliceBar('Conviction ★3+',je.byConvHi),this.sliceBar('Conviction ★0–2',je.byConvLo),
-        this.sliceBar('Sweetspot 2–3',je.bandSweet),this.sliceBar('Silný 3+',je.bandStrong),this.sliceBar('Slabý <2',je.bandWeak),
+        this.sliceBar('Střední rozdíl 2–3',je.bandSweet),this.sliceBar('Velký rozdíl 3+',je.bandStrong),this.sliceBar('Malý rozdíl <2',je.bandWeak),
         this.sliceBar('Whitelist páry',je.listWhite),this.sliceBar('Graylist páry',je.listGrey),this.sliceBar('Blacklist páry',je.listBlack),
         this.sliceBar('Proti konfliktu',je.vsConflict),this.sliceBar('Bez konfliktu',je.vsClear),
         h('div',{style:{fontSize:11,color:T.faint,marginTop:8}},'Tip: pokud máš výrazně horší WR u „Conviction ★0–2", „Slabý <2", „Blacklist" nebo „Proti konfliktu" — to jsou obchody, které appka neradí. Data ti to ukážou na vlastních číslech.')),
@@ -2538,7 +2534,7 @@ class FXApp extends React.Component{
         const rows=allRows.filter(r=>(jp==='all'||r.pair===jp)&&(jo==='all'||r.res===jo));
         const cols='58px 66px 48px 74px 70px 70px 54px 122px 118px 58px minmax(140px,1fr) 26px';
         const outcomeOpts=[['open','Otevřený'],['win','Zisk'],['loss','Ztráta'],['be','BE (break-even)'],['early','Zavřeno dřív (mimo plán)']];
-        const ctxLabel=r=>{ if(r.conv==null&&!r.band) return '—'; const parts=[]; if(r.conv!=null) parts.push('★'+r.conv); if(r.band) parts.push(r.band); if(r.conflict) parts.push('⚠ konflikt'); return parts.join(' · '); };
+        const ctxLabel=r=>{ if(r.conv==null&&!r.band) return '—'; const parts=[]; if(r.conv!=null) parts.push('★'+r.conv); if(r.band) parts.push(typeof diffBandLabel==='function'?diffBandLabel(r.band):r.band); if(r.conflict) parts.push('⚠ konflikt'); return parts.join(' · '); };
         const rowPairs=[...new Set(allRows.map(r=>r.pair))];
         return h('div',{style:self.card({padding:'18px 20px'})},
           h('div',{style:{display:'flex',alignItems:'center',justifyContent:'space-between',gap:12,flexWrap:'wrap',marginBottom:12}},
@@ -3364,7 +3360,7 @@ class FXApp extends React.Component{
     // Malá skóre-diff historie (base−quote), sdílená pro mini-sparkline u všech
     // řádků seznamu — spočtená jednou pro celý render, ne per-řádek.
     const scoreHist=(()=>{ let sh={}; try{sh=loadScoreHistory()||{};}catch(e){} const dates=Object.keys(sh).sort((a,b)=>new Date(a)-new Date(b)).slice(-10); return {sh,dates}; })();
-    const pairCard=p=>{const buy=p.dir==='BUY',dc=buy?T.green:T.red,sel=st.sel===p.pair,sb=this.D[p.base],sq=this.D[p.quote];const bandName=(typeof getDiffBand==='function')?getDiffBand(p.diff):null;const band=bandName==='silný'?['SILNÝ',T.green,'rgba(46,211,160,.12)']:bandName==='sweetspot'?['SWEETSPOT',T.accent,'rgba(94,124,251,.12)']:['SLABÝ',T.faint,'rgba(120,130,150,.1)'];const ext=sb.cotPct!=null&&(sb.cotPct>=85||sb.cotPct<=15);
+    const pairCard=p=>{const buy=p.dir==='BUY',dc=buy?T.green:T.red,sel=st.sel===p.pair,sb=this.D[p.base],sq=this.D[p.quote];const bandName=(typeof getDiffBand==='function')?getDiffBand(p.diff):null;const band=bandName==='silný'?['VELKÝ ROZDÍL',T.green,'rgba(46,211,160,.12)']:bandName==='sweetspot'?['STŘEDNÍ ROZDÍL',T.accent,'rgba(94,124,251,.12)']:['MALÝ ROZDÍL',T.faint,'rgba(120,130,150,.1)'];const ext=sb.cotPct!=null&&(sb.cotPct>=85||sb.cotPct<=15);
       const isCADrow=p.base==='CAD'||p.quote==='CAD';
       const isFav=st.favs.has(p.pair);
       let rpEr=null; try{rpEr=self.getRPERSignal(p,sb,sq);}catch(e){}
@@ -3417,7 +3413,7 @@ class FXApp extends React.Component{
       st.pairFilterOpen&&h('div',{style:{position:'relative',marginBottom:11}},
         h('input',{type:'text',value:st.pairSearch||'',onChange:e=>self.setState({pairSearch:e.target.value}),placeholder:'Hledat pár… (EUR, GBPJPY…)',style:self.mono({width:'100%',boxSizing:'border-box',background:'#0a0d13',border:'1px solid '+(st.pairSearch?T.accent+'88':'#1b2130'),borderRadius:9,color:T.text,padding:'8px 30px 8px 11px',fontSize:12,outline:'none'})}),
         st.pairSearch&&h('span',{onClick:()=>self.setState({pairSearch:''}),title:'Vymazat hledání',style:{position:'absolute',right:9,top:'50%',transform:'translateY(-50%)',fontSize:13,color:T.faint,cursor:'pointer',userSelect:'none',lineHeight:1}},'✕')),
-      h('div',{style:{display:'flex',gap:4,marginBottom:13,flexWrap:'wrap'}},[['all','Vše'],['rper','Reversal'],['sweet','Sweetspot'],['favs','Oblíbené']].map(([id,label])=>{const on=st.filter===id;return h('button',{key:id,type:'button',onClick:()=>this.setState({filter:id}),style:self.mono({flex:1,minWidth:'calc(25% - 3px)',border:'1px solid '+(on?'#e9edf5':'#1b2130'),background:on?'#e9edf5':'#0c0f16',color:on?'#0b0d13':T.dim,borderRadius:9,padding:'6px 4px',fontSize:10,fontWeight:700,letterSpacing:'.02em',cursor:'pointer'})},label);})),
+      h('div',{style:{display:'flex',gap:4,marginBottom:13,flexWrap:'wrap'}},[['all','Vše'],['rper','Reversal'],['sweet','Střední rozdíl'],['favs','Oblíbené']].map(([id,label])=>{const on=st.filter===id;return h('button',{key:id,type:'button',onClick:()=>this.setState({filter:id}),style:self.mono({flex:1,minWidth:'calc(25% - 3px)',border:'1px solid '+(on?'#e9edf5':'#1b2130'),background:on?'#e9edf5':'#0c0f16',color:on?'#0b0d13':T.dim,borderRadius:9,padding:'6px 4px',fontSize:10,fontWeight:700,letterSpacing:'.02em',cursor:'pointer'})},label);})),
       h('div',{style:{overflow:'auto',margin:'0 -3px',padding:'0 3px',flex:1}},
         list.length===0
           ?h('div',{style:{color:T.dim,fontSize:12,textAlign:'center',marginTop:20,lineHeight:1.6}},

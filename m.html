@@ -1519,7 +1519,7 @@ function JournalTab({data}){
       {je&&<div className="card">
         <div style={{fontWeight:800,marginBottom:8,fontSize:13}}>🎯 Ověření edge — WR podle kontextu</div>
         <SliceBarM label="Conviction ★3+" s={je.byConvHi}/><SliceBarM label="Conviction ★0–2" s={je.byConvLo}/>
-        <SliceBarM label="Sweetspot 2–3" s={je.bandSweet}/><SliceBarM label="Silný 3+" s={je.bandStrong}/><SliceBarM label="Slabý <2" s={je.bandWeak}/>
+        <SliceBarM label="Střední rozdíl 2–3" s={je.bandSweet}/><SliceBarM label="Velký rozdíl 3+" s={je.bandStrong}/><SliceBarM label="Malý rozdíl <2" s={je.bandWeak}/>
         <SliceBarM label="Whitelist" s={je.listWhite}/><SliceBarM label="Graylist" s={je.listGrey}/><SliceBarM label="Blacklist" s={je.listBlack}/>
         <SliceBarM label="Proti konfliktu" s={je.vsConflict}/><SliceBarM label="Bez konfliktu" s={je.vsClear}/>
       </div>}
