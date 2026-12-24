@@ -21,7 +21,7 @@
 <!-- Cloud sync (Supabase) -->
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.117.0"></script>
 <!-- SDÍLENÝ ENGINE (plain script → běží před babel scriptem, funkce jsou globální) -->
-<script src="engine.js?v=20261224a"></script>
+<script src="engine.js?v=20261224b"></script>
 <script src="sync.js?v=20261224a"></script>
 <script src="Trading%20Denik/journal-stats.js?v=20261113a"></script>
 <script src="Trading%20Denik/mt5-journal-ui.js?v=20261120a"></script>
@@ -275,7 +275,7 @@ function PairCard({p,f,daily,onTap,isFav,onToggleFav}){
       <div className="between" style={{marginTop:8}}>
         <div className="row" style={{gap:12}}>
           <span style={{fontSize:13}}><span className="muted">skóre </span><b style={{color:cScore(buy?p.diff:-p.diff)}}>{(buy?"+":"-")+p.diff.toFixed(1)}</b></span>
-          {f&&f.prob!=null&&<span style={{fontSize:13}}><span className="muted">14d </span><b style={{color:f.prob>=60?"#2ed3a0":f.prob>=55?"#e8ab3f":"#8b93a3"}}>{f.prob+"% "+f.dir}</b></span>}
+          {f&&f.prob!=null&&<span style={{fontSize:13}}><span className="muted">14d </span><b style={{color:f.prob>=60?"#2ed3a0":f.prob>=55?"#e8ab3f":"#8b93a3"}}>{f.prob+"% "+f.dir}</b>{f.calKnown===false&&<span style={{color:"#e8ab3f"}} title="kalendář neúplný"> ⚠</span>}</span>}
         </div>
         <div className="row" style={{gap:6}}>
           {oilSt&&<span className="chip" style={{color:oilSt.color,borderColor:oilSt.color+"55"}}>🛢 ${oilSt.price.toFixed(1)}</span>}
@@ -490,7 +490,7 @@ function PairDetail({p,scores,D,f,cotData,daily,calData,upcoming,retailHist,onCl
         <div className="card">
           <div className="between">
             <div><div className="muted" style={{fontSize:12}}>Skóre páru</div><div className="bignum" style={{color:cScore(buy?p.diff:-p.diff)}}>{(buy?"+":"-")+p.diff.toFixed(1)}</div></div>
-            {f&&f.prob!=null&&<div style={{textAlign:"right"}}><div className="muted" style={{fontSize:12}}>14d výhled</div><div className="bignum" style={{color:f.prob>=60?"#2ed3a0":f.prob>=55?"#e8ab3f":"#8b93a3"}}>{f.prob}%</div><div className="muted" style={{fontSize:11}}>{f.dir}</div></div>}
+            {f&&f.prob!=null&&<div style={{textAlign:"right"}}><div className="muted" style={{fontSize:12}}>14d výhled</div><div className="bignum" style={{color:f.prob>=60?"#2ed3a0":f.prob>=55?"#e8ab3f":"#8b93a3"}}>{f.prob}%</div><div className="muted" style={{fontSize:11}}>{f.dir}</div>{f.calKnown===false&&<div style={{fontSize:11,color:"#e8ab3f"}}>⚠ kalendář neúplný</div>}</div>}
           </div>
           {daily&&daily.dot&&<div style={{marginTop:8,fontSize:13}}>{daily.dot} <span className="muted">{daily.level==="conflict"?"Dnešní data jdou PROTI biasu":daily.level==="confirm"?"Dnešní data potvrzují bias":daily.level==="upcoming"?"Dnes přijde důležitá zpráva":daily.level==="done"?"Dnes proběhly velké zprávy (beze změny)":""}</span></div>}
         </div>
@@ -1182,7 +1182,7 @@ function CalendarTab({data,onRefreshLive,liveLoading,onSetManual,msg}){
         </div>
         );
       })}
-      {!evs.length&&<div className="card muted">Žádné události.</div>}
+      {!evs.length&&<div className="card muted">Žádné události.{(()=>{try{const cv=getCalendarCoverage();return cv&&cv.days<14?" Data kalendáře sahají jen do "+cv.label+".":"";}catch(e){return "";}})()}</div>}
     </div>
   );
 }
@@ -1826,7 +1826,7 @@ function MApp(){
     <div>
       <div className="topbar">
         <h1><span className="accent">AT</span> Trading FX</h1>
-        {cm&&<span className="chip" style={{color:cm.conf>=100?"#2ed3a0":"#e8ab3f",borderColor:(cm.conf>=100?"#2ed3a0":"#e8ab3f")+"55"}}>📅 {cm.conf}%</span>}
+        {cm&&(()=>{let fr=null;try{fr=(getDataFreshness()||[]).find(x=>x.label==="Kalendář");}catch(e){}const c=fr?(fr.level==="ok"?"#2ed3a0":fr.level==="warn"?"#e8ab3f":"#f2606e"):(cm.conf>=100?"#2ed3a0":"#e8ab3f");return <span className="chip" title={fr&&fr.note?fr.note:""} style={{color:c,borderColor:c+"55"}}>📅 {cm.conf}%</span>;})()}
         <button className="btn sec" style={{width:"auto",padding:"7px 11px"}} disabled={loading} onClick={load}>{loading?"⏳":"↻"}</button>
       </div>
       <div className="content">

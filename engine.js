@@ -2557,6 +2557,7 @@ function buildForecastV5(pair,scores,calData,upcoming){
   // vždy dolů → u SELL jistotu naopak zvýšilo; na poctivé škále ±25 by pevných
   // −12 navíc smazalo rozdíly mezi páry). newsDiscount = výsledná změna v bodech.
   const hoursToNews=getHoursToHighImpact(base,quote,upcoming);
+  const cov=getCalendarCoverage(), calKnown=!cov||hoursToNews<999||cov.days>=2;
   const newsKeep=hoursToNews<12?0.5:hoursToNews<24?0.67:hoursToNews<48?0.85:1;
   const preNews=prob; prob=50+(prob-50)*newsKeep;
   const newsDiscount=-Math.round(Math.abs(preNews-prob))||0; // ||0: bez −0
@@ -2575,10 +2576,10 @@ function buildForecastV5(pair,scores,calData,upcoming){
   const conf=dir==="BUY"?pBuy:100-pBuy;
   const bTrend=fwdBase>0.3?"posilovat":fwdBase<-0.3?"oslabovat":"být neutrální";
   const qTrend=fwdQuote>0.3?"posilovat":fwdQuote<-0.3?"oslabovat":"být neutrální";
-  const desc=baseItems.length||quoteItems.length?`Nadcházející data naznačují, že ${base} může ${bTrend} a ${quote} může ${qTrend}.`:"Žádné klíčové eventy v příštích 14 dnech.";
-  const newsLabel=hoursToNews<48?`⚠ ${Math.round(hoursToNews)}h do high-impact news`:"";
+  const desc=baseItems.length||quoteItems.length?`Nadcházející data naznačují, že ${base} může ${bTrend} a ${quote} může ${qTrend}.`:cov&&cov.days<12?"Kalendář má data jen do "+cov.label+", dál neznámo. Zprávy ověřte jinde.":"Žádné klíčové eventy v příštích 14 dnech.";
+  const newsLabel=hoursToNews<48?`⚠ ${Math.round(hoursToNews)}h do high-impact news`:calKnown?"":"⚠ kalendář neúplný";
   const cotWarning=cotPctB!==null&&(cotPctB>88||cotPctB<12)?`🚨 COT ${base} na ${cotPctB}.perc. — crowded`:"";
-  return{dir,prob:conf,pBuy,baseItems,quoteItems,curDiff,fwdDiff,desc,hasEvents:baseItems.length+quoteItems.length>0,newsDiscount,hoursToNews,cotAdj,momAdj,cotWarning,newsLabel};
+  return{dir,prob:conf,pBuy,baseItems,quoteItems,curDiff,fwdDiff,desc,hasEvents:baseItems.length+quoteItems.length>0,newsDiscount,hoursToNews,cotAdj,momAdj,cotWarning,newsLabel,calKnown};
 }
 
 // ── REAL YIELD = CB rate − CPI ────────────────────────────────
@@ -3190,13 +3191,28 @@ function getRetailPairData(pair,sentData={},directPairsData=null){
 // Chyby klíčových zdrojů při posledním obnovení (štítek „LIVE“ → „CHYBA“); dřív
 // je každý zdroj spolkl a štítek svítil zeleně i při výpadku sítě.
 const _SRC_ERR={};
-let _CAL_RAW=null;
+let _CAL_RAW=null,_CAL_STATUS=null;
+async function fetchActionCalendarStatus(){
+  try{ const r=await fetch("data/calendar_status.json?h="+Math.floor(Date.now()/3600000),{cache:"no-store"});
+    if(r.ok) _CAL_STATUS=await r.json(); }catch(e){}
+}
+// Rozsah dat kalendáře: kam až sahá poslední událost. Prázdný výhled za koncem dat
+// znamená „neznámo“, ne „klid“ (ruční doplňování po výpadku ForexFactory). Na serveru je
+// _CAL_RAW prázdné → null a výhled zůstává beze změny.
+function getCalendarCoverage(){
+  if(!Array.isArray(_CAL_RAW)||!_CAL_RAW.length) return null;
+  const end=_CAL_RAW.reduce((m,e)=>{const t=Date.parse(e.date||e.time);return Number.isFinite(t)&&t>m?t:m;},0);
+  if(!end) return null;
+  const d=new Date(end);
+  return {end,days:(end-Date.now())/86400000,label:d.getUTCDate()+". "+(d.getUTCMonth()+1)+".",auto:!(_CAL_STATUS&&_CAL_STATUS.ok===false)};
+}
 async function fetchActionCalendar(){
   try{
     const r=await fetch("data/calendar.json?h="+Math.floor(Date.now()/3600000),{cache:"no-store"});
     if(!r.ok) throw new Error("HTTP "+r.status);
     const j=await r.json();
     if(!j||!Array.isArray(j.events)||j.events.length<10) throw new Error("calendar.json prázdné");
+    await fetchActionCalendarStatus();
     try{if(j.updated)localStorage.setItem("action_cal_updated",j.updated);}catch(e){}
     _CAL_RAW=j.events; delete _SRC_ERR["Kalendář"];
     return j.events.map(mapFFEvent);
@@ -3582,7 +3598,13 @@ function getDataFreshness(){
     if(Array.isArray(_CAL_RAW)){
       const miss=_CAL_RAW.map(e=>({e,t:Date.parse(e.date||e.time)})).filter(x=>x.e.forecast&&!x.e.actual&&x.t<now-2*3600000&&x.t>now-48*3600000);
       const h=miss.length?(now-Math.min(...miss.map(x=>x.t)))/3600000:0;
-      out.push({label:"Kalendář",hours:parseFloat(h.toFixed(1)),level:!miss.length?"ok":h<6?"warn":"bad",note:miss.length?miss.length+" událostí bez výsledku":"výsledky aktuální"});
+      const cov=getCalendarCoverage(), rank={ok:0,warn:1,bad:2};
+      const lvMiss=!miss.length?"ok":h<6?"warn":"bad", lvCov=!cov||cov.days<2?"bad":cov.days<5?"warn":"ok";
+      const note=[];
+      if(lvCov!=="ok") note.push(cov?(cov.days<0?"skončil ":"končí ")+cov.label+", dál neznámo":"rozsah neznámý");
+      if(miss.length) note.push(miss.length+" událostí bez výsledku"); else if(lvCov==="ok") note.push("výsledky aktuální");
+      if(cov&&!cov.auto) note.push("ruční doplňování");
+      out.push({label:"Kalendář",hours:parseFloat(h.toFixed(1)),level:rank[lvCov]>rank[lvMiss]?lvCov:lvMiss,note:note.join(" · ")});
     } else push("Kalendář",localStorage.getItem("action_cal_updated"),6,26);
   }catch(e){push("Kalendář",null,6,26);}
   // COT: proti OČEKÁVANÉMU reportu. CFTC vydává od 16. 12. 2026 dvakrát týdně: ve středu
