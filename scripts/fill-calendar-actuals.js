@@ -30,7 +30,7 @@ for (const f of ["data/calendar.json", "data/calendar_hist.json"]) {
     if (e.actual && e.actual !== val && !force) { if (f === "data/calendar.json") { console.log(`✗ ${x.country} ${x.title} ${x.date}: už má actual "${e.actual}" (nový "${val}") — bez --force nepřepisuji`); problems++; } continue; }
     if (e.actual === val) continue;
     if (f === "data/calendar.json") console.log(`✓ ${x.country} ${x.title} ${x.date}: "${e.actual || ""}" → "${val}"  (forecast ${e.forecast || "—"}, previous ${e.previous || "—"})`);
-    e.actual = val; n++;
+    e.actual = val; e.src = "manual"; n++;
   }
   if ("withActual" in d) d.withActual = d.events.filter((e) => e.actual).length;
   out[f] = { d, n }; changed += n;

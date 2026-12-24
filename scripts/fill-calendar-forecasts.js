@@ -29,7 +29,7 @@ for (const f of ["data/calendar.json", "data/calendar_hist.json"]) {
       if (e[k] && e[k] !== val && !force) { if (f === "data/calendar.json") { console.log(`✗ ${x.country} ${x.title} ${x.date}: už má ${k} "${e[k]}" (nový "${val}") — bez --force nepřepisuji`); problems++; } continue; }
       if (e[k] === val) continue;
       if (f === "data/calendar.json") console.log(`✓ ${x.country} ${x.title} ${x.date}: ${k} "${e[k] || ""}" → "${val}"  (actual ${e.actual || "—"})`);
-      e[k] = val; n++;
+      e[k] = val; e.src = "manual"; n++;
     }
   }
   out[f] = { d, n }; changed += n;

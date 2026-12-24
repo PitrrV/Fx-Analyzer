@@ -18,7 +18,7 @@ for (const f of ["data/calendar.json", "data/calendar_hist.json"]) {
   const d = JSON.parse(fs.readFileSync(f, "utf8")); let n = 0;
   for (const x of input) {
     if (d.events.some((e) => e.country === x.country && e.title === x.title && e.date === x.date)) { if (f === "data/calendar.json") { console.log(`– ${x.country} ${x.title} ${x.date}: už existuje — přeskočeno`); skipped++; } continue; }
-    d.events.push({ title: x.title, country: x.country, date: x.date, impact: x.impact, actual: "", forecast: x.forecast || "", previous: x.previous || "" }); n++;
+    d.events.push({ title: x.title, country: x.country, date: x.date, impact: x.impact, actual: "", forecast: x.forecast || "", previous: x.previous || "", src: "manual" }); n++;
     if (f === "data/calendar.json") console.log(`+ ${x.date.slice(0, 16)} ${x.country} ${x.impact.padEnd(6)}| ${x.title} | fc ${x.forecast || "—"} prev ${x.previous || "—"}`);
   }
   if (n) d.events.sort((a, b) => (a.date < b.date ? -1 : a.date > b.date ? 1 : 0));

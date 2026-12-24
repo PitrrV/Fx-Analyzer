@@ -83,8 +83,12 @@ A large file of standalone functions (no classes, no React) covering:
 ### Server-side data pipeline (GitHub Actions crons)
 
 `scripts/fetch-{cot,calendar,prices,retail}.js` are dependency-free Node scripts mirroring the
-client-side fetch logic in `engine.js`, run on a schedule by `.github/workflows/{cot,calendar,
-prices,retail}.yml`. Each cron fetches fresh data, writes it to `data/*.json`, and commits only
+client-side fetch logic in `engine.js`. They run from `.github/workflows/`: `data-refresh.yml`
+(15-minute grid started by `workflow_dispatch`; calendar, VIX, oil, retail, prices, AI radar and
+a fast COT step), `cot.yml` (daily COT), plus manual-only `prices.yml`, `retail.yml` and
+`calendar-backfill.yml`. There is no `calendar.yml`; the calendar step in `data-refresh.yml` is
+currently switched off (`if: false`, ForexFactory blocks it) and the calendar is filled manually.
+Each run fetches fresh data, writes it to `data/*.json`, and commits only
 if the file changed (`[skip ci]` commit message). The frontends then merge `data/*.json` into
 the user's local history on load (e.g. `fetchActionCOTHistory` merges `data/cot_hist.json` into
 `cot_hist` in `localStorage`) — this is what lets COT/calendar/price/retail history self-heal
