@@ -30,8 +30,8 @@
     "semantic_hash": ""
   },
   ".github/workflows/data-refresh.yml": {
-    "mtime": 1798137803.8409266,
-    "seen": 1798137894.996099,
+    "mtime": 1798140464.3037753,
+    "seen": 1798141095.1588013,
     "ast_hash": "eb7ea67fa980d11bb18349359384a697",
     "semantic_hash": ""
   },
@@ -180,9 +180,9 @@
     "semantic_hash": ""
   },
   "engine.js": {
-    "mtime": 1798137664.5984454,
-    "seen": 1798137894.996146,
-    "ast_hash": "e66ad8c4833bd66a30349d5a9ad4c353",
+    "mtime": 1798140887.22676,
+    "seen": 1798141095.1588411,
+    "ast_hash": "804046a24f3a4fb363de745f360c3d05",
     "semantic_hash": ""
   },
   "manifest.json": {
@@ -234,9 +234,9 @@
     "semantic_hash": ""
   },
   "scripts/backtest-cot.js": {
-    "mtime": 1797275465.228581,
-    "seen": 1798137894.9961615,
-    "ast_hash": "26670c5ad219531c2e5c09f2eac2b895",
+    "mtime": 1798140482.1067357,
+    "seen": 1798141095.1588538,
+    "ast_hash": "5a9b315e3408535baf2fc1ab14dbd269",
     "semantic_hash": ""
   },
   "scripts/backtest-daily-macro.py": {
@@ -336,9 +336,9 @@
     "semantic_hash": ""
   },
   "scripts/bias-alerts.js": {
-    "mtime": 1798137786.238023,
-    "seen": 1798137894.9961834,
-    "ast_hash": "3e4935b8c15d60edd7c287861efe89f1",
+    "mtime": 1798140775.4374888,
+    "seen": 1798141095.1588745,
+    "ast_hash": "a767b744fd178565784c656829468b14",
     "semantic_hash": ""
   },
   "scripts/counter-audit-costs.js": {
@@ -378,9 +378,9 @@
     "semantic_hash": ""
   },
   "scripts/fetch-calendar.js": {
-    "mtime": 1798137830.734523,
-    "seen": 1798137894.9961925,
-    "ast_hash": "0e6855d986becb13c098e2fbd5fd3ac0",
+    "mtime": 1798140482.1075382,
+    "seen": 1798141095.158884,
+    "ast_hash": "9ba80117d94219c3264c57c29e6d7a62",
     "semantic_hash": ""
   },
   "scripts/fetch-cot.js": {
@@ -462,21 +462,21 @@
     "semantic_hash": ""
   },
   "scripts/fetch-vix.js": {
-    "mtime": 1797275465.2297187,
-    "seen": 1798137894.9962075,
+    "mtime": 1798137954.0393226,
+    "seen": 1798141095.158901,
     "ast_hash": "50ac114d748cfd40434f2c739e6d0f15",
     "semantic_hash": ""
   },
   "scripts/fill-calendar-actuals.js": {
-    "mtime": 1797275465.2297187,
-    "seen": 1798137894.9962084,
-    "ast_hash": "834e1c8659c268f6128e19ba40b4e865",
+    "mtime": 1798140482.1075053,
+    "seen": 1798141095.1589022,
+    "ast_hash": "b3406583d5d3c88da8e313def9526bb7",
     "semantic_hash": ""
   },
   "scripts/fill-calendar-forecasts.js": {
-    "mtime": 1797276925.0658033,
-    "seen": 1798137894.9962096,
-    "ast_hash": "2f6b460e1911dc53076ea49edb98a308",
+    "mtime": 1798140482.1075144,
+    "seen": 1798141095.1589038,
+    "ast_hash": "650a394733682ee6708b948cbf8c7926",
     "semantic_hash": ""
   },
   "scripts/fix-engine-hist-sentiment.js": {
@@ -612,15 +612,15 @@
     "semantic_hash": ""
   },
   "scripts/smart-alerts.js": {
-    "mtime": 1798137760.6041229,
-    "seen": 1798137894.9962368,
+    "mtime": 1798140464.4547348,
+    "seen": 1798141095.1589365,
     "ast_hash": "21ddb500a2f386b700591982288ba163",
     "semantic_hash": ""
   },
   "scripts/snapshot-analyzer-state.js": {
-    "mtime": 1797275465.2297187,
-    "seen": 1798137894.9962378,
-    "ast_hash": "22f4136b160a9dd4afc419db8a30200e",
+    "mtime": 1798140482.1075606,
+    "seen": 1798141095.158938,
+    "ast_hash": "ccff15d5b97a21edff59a12c349a53bd",
     "semantic_hash": ""
   },
   "scripts/snapshot-engine.js": {
@@ -642,9 +642,9 @@
     "semantic_hash": ""
   },
   "sync.js": {
-    "mtime": 1798137620.731724,
-    "seen": 1798137894.9962432,
-    "ast_hash": "c7093a45aa019f0a729e87dc39b89f04",
+    "mtime": 1798141020.9946094,
+    "seen": 1798141095.1589432,
+    "ast_hash": "3cc4a4b6ccc1512c4b87b6c4aec96439",
     "semantic_hash": ""
   },
   ".claude/agents-archiv/data.md": {
@@ -714,9 +714,9 @@
     "semantic_hash": ""
   },
   "CLAUDE.md": {
-    "mtime": 1797511012.549506,
-    "seen": 1798137894.99626,
-    "ast_hash": "550d3113d825495eb305a4a98847bbb3",
+    "mtime": 1798140592.74699,
+    "seen": 1798141095.1589658,
+    "ast_hash": "eade1fbafc03445510854cfdc237c147",
     "semantic_hash": ""
   },
   "ai-market-radar.html": {
@@ -726,21 +726,21 @@
     "semantic_hash": ""
   },
   "classic.html": {
-    "mtime": 1798137736.2976637,
-    "seen": 1798137894.996262,
-    "ast_hash": "ff3a295e42289fe00da833c1c9e69b8b",
+    "mtime": 1798141067.21715,
+    "seen": 1798141095.1589696,
+    "ast_hash": "499498e49415a1e1ee1adad08cb15c5d",
     "semantic_hash": ""
   },
   "index.html": {
-    "mtime": 1798137710.0339718,
-    "seen": 1798137894.9962633,
-    "ast_hash": "70663ac53995decf2d85f4f3a4461acc",
+    "mtime": 1798141067.213013,
+    "seen": 1798141095.158971,
+    "ast_hash": "7c409a8bf3191e933dab2e392804f76b",
     "semantic_hash": ""
   },
   "m.html": {
-    "mtime": 1798137736.294435,
-    "seen": 1798137894.9962645,
-    "ast_hash": "fa0d899f3542aa6f5e4b02fad810b447",
+    "mtime": 1798141067.2158058,
+    "seen": 1798141095.1589732,
+    "ast_hash": "3a717619212bd112d2c0353b6764b054",
     "semantic_hash": ""
   },
   "radar.html": {
@@ -768,9 +768,9 @@
     "semantic_hash": ""
   },
   "scripts/add-calendar-events.js": {
-    "mtime": 1797753981.995736,
-    "seen": 1798137894.9961498,
-    "ast_hash": "f9e32804f8faf3553f8b2f092e195b6c",
+    "mtime": 1798140482.107522,
+    "seen": 1798141095.1588442,
+    "ast_hash": "10792b1ab785e9171bf8c04a21264e8d",
     "semantic_hash": ""
   },
   "scripts/cot-report.js": {
@@ -789,6 +789,12 @@
     "mtime": 1797276924.913969,
     "seen": 1798137894.9962502,
     "ast_hash": "189eead48817a467068031382753f29d",
+    "semantic_hash": ""
+  },
+  "scripts/mark-manual-calendar.js": {
+    "mtime": 1798140545.558758,
+    "seen": 1798141095.1589081,
+    "ast_hash": "3e4968e3a59c62f0b7ab2bf9441a8148",
     "semantic_hash": ""
   }
 }
