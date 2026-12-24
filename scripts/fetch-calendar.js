@@ -16,7 +16,7 @@ const weekParam = (d) => MON[d.getUTCMonth()] + d.getUTCDate() + "." + d.getUTCF
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
 // ForexFactory/Cloudflare blokuje GitHub Actions i nepřetržitě od 9. 9. 2026 (HTTP 403) a znovu
-// od 3. 12. 2026. Blokaci neobcházíme (žádný relay ani proxy): fetchFFWeek dělá jen přímý
+// od 3. 12. 2026. Blokaci neobcházíme (žádné zprostředkující servery ani proxy): fetchFFWeek dělá jen přímý
 // dotaz. Krok je ve workflow data-refresh.yml zastavený (`if: false`), skript zůstává pro
 // případ obnovení; kalendář se do té doby doplňuje ručně (scripts/fill-calendar-*.js).
 async function fetchFFWeek(wp) {
