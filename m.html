@@ -269,7 +269,7 @@ function PairCard({p,f,daily,onTap,isFav,onToggleFav}){
         </div>
         <div className="row" style={{gap:5}}>
           <span title={isFav?"Odebrat z oblíbených":"Přidat do oblíbených"} onClick={e=>{e.stopPropagation();onToggleFav&&onToggleFav(p.pair);}} style={{fontSize:18,cursor:"pointer",color:isFav?"#f0b429":"#2a3348",userSelect:"none",lineHeight:1,padding:"0 2px"}}>{isFav?"★":"☆"}</span>
-          <span className={"pill "+(buy?"buy":"sell")}>{p.dir}</span>
+          <span className={"pill "+(buy?"buy":"sell")}>{p.flat?"bez směru":p.dir}</span>
         </div>
       </div>
       <div className="between" style={{marginTop:8}}>
@@ -484,7 +484,7 @@ function PairDetail({p,scores,D,f,cotData,daily,calData,upcoming,retailHist,onCl
       <div className="topbar" style={{margin:"0 -12px"}}>
         <button className="btn sec" style={{width:"auto",padding:"7px 12px"}} onClick={onClose}>← Zpět</button>
         <h1>{FLAGS[p.base]}{FLAGS[p.quote]} {p.pair}</h1>
-        <span className={"pill "+(buy?"buy":"sell")}>{p.dir}</span>
+        <span className={"pill "+(buy?"buy":"sell")}>{p.flat?"bez směru":p.dir}</span>
       </div>
       <div style={{paddingTop:12}}>
         <div className="card">
@@ -520,7 +520,7 @@ function PairDetail({p,scores,D,f,cotData,daily,calData,upcoming,retailHist,onCl
 
         {/* COT vs Retail */}
         <div className="card">
-          <div className="between" style={{marginBottom:11}}><span style={{fontWeight:800,fontSize:13}}>COT vs Retail</span><span className="vtag" style={{color:cv.c,background:cv.c+"1c",border:"1px solid "+cv.c+"44"}}>{cv.t}</span></div>
+          <div className="between" style={{marginBottom:11}}><span style={{fontWeight:800,fontSize:13}}>COT vs Retail{(typeof getRetailScoreSourceNote==="function"&&getRetailScoreSourceNote())?<span style={{fontWeight:600,fontSize:10,color:"#e8ab3f",marginLeft:6}}>{getRetailScoreSourceNote()}</span>:null}</span><span className="vtag" style={{color:cv.c,background:cv.c+"1c",border:"1px solid "+cv.c+"44"}}>{cv.t}</span></div>
           <div style={{marginBottom:11}}>
             <div className="between" style={{marginBottom:5}}><span style={{fontSize:11.5,fontWeight:700}}>🧍 Retail dav</span><span className="muted" style={{fontSize:10.5}}>contrarian</span></div>
             <div style={{height:22,borderRadius:7,overflow:"hidden",display:"flex",border:"1px solid #161b27",background:"var(--inp)"}}>
@@ -577,7 +577,7 @@ function PairDetail({p,scores,D,f,cotData,daily,calData,upcoming,retailHist,onCl
         {/* COT vs Retail */}
         <div className="card">
           <div className="between" style={{marginBottom:11}}>
-            <div><div style={{fontWeight:800,fontSize:13}}>COT vs Retail</div><div className="muted" style={{fontSize:11}}>Kdo je na které straně</div></div>
+            <div><div style={{fontWeight:800,fontSize:13}}>COT vs Retail</div><div className="muted" style={{fontSize:11}}>Kdo je na které straně{(typeof getRetailScoreSourceNote==="function"&&getRetailScoreSourceNote())?<span style={{color:"#e8ab3f"}}> · {getRetailScoreSourceNote()}</span>:null}</div></div>
             <span className="vtag" style={{color:cv.c,background:cv.c+"1c",border:"1px solid "+cv.c+"44"}}>{cv.t}</span>
           </div>
           <div style={{marginBottom:10}}>
@@ -1520,6 +1520,7 @@ function JournalTab({data}){
         <div style={{fontWeight:800,marginBottom:8,fontSize:13}}>🎯 Ověření edge — WR podle kontextu</div>
         <SliceBarM label="Conviction ★3+" s={je.byConvHi}/><SliceBarM label="Conviction ★0–2" s={je.byConvLo}/>
         <SliceBarM label="Střední rozdíl 2–3" s={je.bandSweet}/><SliceBarM label="Velký rozdíl 3+" s={je.bandStrong}/><SliceBarM label="Malý rozdíl <2" s={je.bandWeak}/>
+        <div className="muted" style={{fontSize:10.5,marginTop:4}}>{typeof BAND_DISCLAIMER!=="undefined"?BAND_DISCLAIMER:""}</div>
         <SliceBarM label="Whitelist" s={je.listWhite}/><SliceBarM label="Graylist" s={je.listGrey}/><SliceBarM label="Blacklist" s={je.listBlack}/>
         <SliceBarM label="Proti konfliktu" s={je.vsConflict}/><SliceBarM label="Bez konfliktu" s={je.vsClear}/>
       </div>}

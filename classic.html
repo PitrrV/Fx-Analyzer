@@ -531,12 +531,12 @@ function PairRow({p,rank,selected,onClick,forecast,aiData,dailyState,note,isFav,
         </div>
         <div style={{display:"flex",alignItems:"center",gap:5}}>
           <span title={isFav?"Odebrat z oblíbených":"Přidat do oblíbených"} onClick={e=>{e.stopPropagation();onToggleFav&&onToggleFav(p.pair);}} style={{fontSize:14,cursor:"pointer",color:isFav?"#f0b429":(hovered?"rgba(240,180,41,0.45)":"transparent"),userSelect:"none",lineHeight:1,transition:"color .15s"}}>{isFav?"★":"☆"}</span>
-          <span style={{...mono,fontWeight:700,fontSize:10.5,letterSpacing:".06em",color:ac,background:buy?"rgba(46,211,160,.1)":"rgba(255,84,112,.1)",border:"1px solid "+ac+"38",borderRadius:6,padding:"2px 7px"}}>{p.dir}</span>
+          <span style={{...mono,fontWeight:700,fontSize:10.5,letterSpacing:".06em",color:ac,background:buy?"rgba(46,211,160,.1)":"rgba(255,84,112,.1)",border:"1px solid "+ac+"38",borderRadius:6,padding:"2px 7px"}}>{p.flat?"bez směru":p.dir}</span>
         </div>
       </div>
       <div style={{display:"flex",alignItems:"baseline",gap:10,marginTop:11}}>
         <span style={{...mono,fontSize:23,fontWeight:700,color:ac,lineHeight:1}}>{(buy?"+":"-")+p.diff.toFixed(1)}</span>
-        <span style={{fontSize:9,fontWeight:700,letterSpacing:".1em",color:band.c,background:band.bg,borderRadius:5,padding:"3px 7px"}}>{band.l}</span>
+        <span title={typeof BAND_DISCLAIMER!=="undefined"?BAND_DISCLAIMER:""} style={{fontSize:9,fontWeight:700,letterSpacing:".1em",color:band.c,background:band.bg,borderRadius:5,padding:"3px 7px",cursor:"help"}}>{band.l}</span>
         {d24&&<span title="Změna skóre páru za posledních ~24h" style={{...mono,fontSize:9,fontWeight:700,letterSpacing:".04em",color:d24.color,background:d24.color+"1c",border:"1px solid "+d24.color+"44",borderRadius:5,padding:"3px 7px"}}>{d24.label}</span>}
         {(()=>{let px1=null;try{px1=getPriceMomentum(p.pair,1);}catch(e){}if(px1==null)return null;const c=px1>0.03?"#2ed3a0":px1<-0.03?"#ff5470":"#8b93a3";return <span title="Dnešní reakce trhu (změna ceny od posledního denního záznamu)" style={{...mono,fontSize:9,fontWeight:700,letterSpacing:".04em",color:c,background:c+"1c",border:"1px solid "+c+"44",borderRadius:5,padding:"3px 7px"}}>{"px "+(px1>0?"+":"")+px1.toFixed(2)+"%"}</span>;})()}
         {f.prob&&<span style={{...mono,fontSize:11,color:probColor,marginLeft:"auto"}}>{f.prob+"% "+(f.dir||"")+" 14d"}</span>}
@@ -1145,7 +1145,7 @@ function COTPanel({cotData,setCotData,sentData,setSentData,cotMeta,onAutoCOT,onL
           <button onClick={()=>localCotInput.current?.click()} disabled={cotLoading||historyLoading} style={{padding:"6px 14px",background:"#6e7681",border:"none",borderRadius:6,color:"#fff",fontSize:13,fontWeight:500,cursor:"pointer"}}>{historyLoading?"⏳ Importuji":"📂 Import COT z PC"}</button>
           <div style={{display:"flex",flexDirection:"column",alignItems:"flex-start",gap:2}}>
             <button onClick={onAutoRetail} disabled={retailLoading} style={{padding:"6px 14px",background:"#0d7377",border:"none",borderRadius:6,color:"#fff",fontSize:13,fontWeight:500,cursor:"pointer"}}>{retailLoading?"⏳ Načítám retail...":"🔄 Retail Sentiment"}</button>
-            {retailMeta&&<span style={{fontSize:9,color:"#4a6a88",marginLeft:4}}>{retailMeta.method==="cftc_nonreport"?"CFTC ✅":retailMeta.method==="myfxbook"?"MyFxBook ✅":retailMeta.method==="oanda_api"?"OANDA ✅":"COT odv. ⚠️"}</span>}
+            {retailMeta&&<span style={{fontSize:9,color:"#4a6a88",marginLeft:4}}>{retailMeta.method==="cftc_nonreport"?"CFTC ✅":retailMeta.method==="myfxbook"?"MyFxBook ✅":retailMeta.method==="oanda_api"?"OANDA ✅":"COT odv. ⚠️"}</span>}{(typeof getRetailScoreSourceNote==="function"&&getRetailScoreSourceNote())?<span style={{fontSize:9,color:"#d29922",marginLeft:4}}>{getRetailScoreSourceNote()}</span>:null}
           </div>
           <button onClick={saveCurrent} style={{padding:"6px 14px",background:"#238636",border:"none",borderRadius:6,color:"#fff",fontSize:13,fontWeight:500,cursor:"pointer"}}>💾 Uložit</button>
         </div>
@@ -1585,7 +1585,7 @@ function Detail({pair,scores,forecast,cotMeta,cotData,sentData,aiAnalyses={},cal
   const oilSt=getOilStatus();
   const isCADpair=pair.base==="CAD"||pair.quote==="CAD";
   return <div>
-    <div className="pro-card" style={{padding:0,overflow:"hidden",marginBottom:14}}><div style={{display:"grid",gridTemplateColumns:"1fr 460px",gap:0,alignItems:"stretch"}}><div style={{padding:"18px 22px"}}><div style={{display:"flex",alignItems:"center",gap:14}}><div style={{fontSize:30}}>{FLAGS[pair.base]}{FLAGS[pair.quote]}</div><div><div style={{display:"flex",alignItems:"center",gap:10}}><h2 style={{fontSize:24,margin:0}}>{pair.pair}</h2><span className="pro-pill" style={{background:buy?"#113b20":"#431819",color:ac,border:`1px solid ${ac}55`}}>{pair.dir}</span></div><div style={{color:"#8b949e",fontSize:13,marginTop:4}}>{NAMES[pair.base]} / {NAMES[pair.quote]}</div></div></div></div><div className="pro-stat-grid"><div className="pro-stat"><div className="pro-muted" style={{fontSize:11}}>Score</div><b style={{fontSize:19,color:ac}}>{pair.dir==="BUY"?"+":"-"}{pair.diff.toFixed(1)}</b></div><div className="pro-stat"><div className="pro-muted" style={{fontSize:11}}>Směr</div><b style={{fontSize:19,color:ac}}>{pair.dir} ↗</b></div><div className="pro-stat"><div className="pro-muted" style={{fontSize:11}}>Síla signálu</div><b style={{fontSize:17,color:pair.conviction>=3?"#2ed3a0":"#d29922"}}>{"●".repeat(Math.min(5,pair.conviction||0))}{"○".repeat(Math.max(0,5-(pair.conviction||0)))}</b></div><div className="pro-stat"><div className="pro-muted" style={{fontSize:11}}>14d výhled</div><b style={{fontSize:15,color:probC}}>{fProb}% {forecast?.dir}</b>{forecast&&forecast.calKnown===false&&<div style={{fontSize:10,color:"#d29922"}}>⚠ kalendář neúplný</div>}</div><div className="pro-stat"><div className="pro-muted" style={{fontSize:11}}>Bias</div><b style={{fontSize:15,color:ac}}>{pairBiasScore(pair)}/100</b></div></div></div></div>
+    <div className="pro-card" style={{padding:0,overflow:"hidden",marginBottom:14}}><div style={{display:"grid",gridTemplateColumns:"1fr 460px",gap:0,alignItems:"stretch"}}><div style={{padding:"18px 22px"}}><div style={{display:"flex",alignItems:"center",gap:14}}><div style={{fontSize:30}}>{FLAGS[pair.base]}{FLAGS[pair.quote]}</div><div><div style={{display:"flex",alignItems:"center",gap:10}}><h2 style={{fontSize:24,margin:0}}>{pair.pair}</h2><span className="pro-pill" style={{background:buy?"#113b20":"#431819",color:ac,border:`1px solid ${ac}55`}}>{pair.flat?"bez směru":pair.dir}</span></div><div style={{color:"#8b949e",fontSize:13,marginTop:4}}>{NAMES[pair.base]} / {NAMES[pair.quote]}</div></div></div></div><div className="pro-stat-grid"><div className="pro-stat"><div className="pro-muted" style={{fontSize:11}}>Score</div><b style={{fontSize:19,color:ac}}>{pair.dir==="BUY"?"+":"-"}{pair.diff.toFixed(1)}</b></div><div className="pro-stat"><div className="pro-muted" style={{fontSize:11}}>Směr</div><b style={{fontSize:19,color:ac}}>{pair.flat?"bez směru":pair.dir} ↗</b></div><div className="pro-stat"><div className="pro-muted" style={{fontSize:11}}>Síla signálu</div><b style={{fontSize:17,color:pair.conviction>=3?"#2ed3a0":"#d29922"}}>{"●".repeat(Math.min(5,pair.conviction||0))}{"○".repeat(Math.max(0,5-(pair.conviction||0)))}</b></div><div className="pro-stat"><div className="pro-muted" style={{fontSize:11}}>14d výhled</div><b style={{fontSize:15,color:probC}}>{fProb}% {forecast?.dir}</b>{forecast&&forecast.calKnown===false&&<div style={{fontSize:10,color:"#d29922"}}>⚠ kalendář neúplný</div>}</div><div className="pro-stat"><div className="pro-muted" style={{fontSize:11}}>Bias</div><b style={{fontSize:15,color:ac}}>{pairBiasScore(pair)}/100</b></div></div></div></div>
     <PairScoreHistoryPanel pair={pair}/>
     <ConvictionSummary pair={pair} scores={scores} aiAnalyses={aiAnalyses}/>
     <BiasFlipNotice pair={pair} calData={calData} upcoming={upcoming}/>
@@ -2273,7 +2273,7 @@ STYL:
             <option value="">— žádný —</option>
             {(pairs||[]).slice(0,15).map(p=>(
               <option key={p.pair} value={p.pair}>
-                {p.pair} {p.dir} {p.conviction>=3?"★".repeat(p.conviction):""}
+                {p.pair} {p.flat?"bez směru":p.dir} {p.conviction>=3?"★".repeat(p.conviction):""}
               </option>
             ))}
           </select>
@@ -2591,6 +2591,7 @@ function JournalTab({journal,scores,pairs,calData,upcoming,aiAnalyses,selected,o
           <SliceBar label="Střední rozdíl 2–3" s={bandSweet}/>
           <SliceBar label="Velký rozdíl 3+" s={bandStrong}/>
           <SliceBar label="Malý rozdíl <2" s={bandWeak}/>
+          <div style={{fontSize:10.5,color:"#8b949e",marginTop:4}}>{typeof BAND_DISCLAIMER!=="undefined"?BAND_DISCLAIMER:""}</div>
           <div style={{height:8}}/>
           <SliceBar label="Whitelist páry" s={listWhite}/>
           <SliceBar label="Greylist páry" s={listGrey}/>
@@ -3308,7 +3309,7 @@ function App(){
       saveScoreHistory(sc);
       saveEngineSnapshot(sc); // forward log celého enginu (pro backtest komponent)
       try{ if(typeof saveScoreDeltaSnapshot==='function') saveScoreDeltaSnapshot(sc); }catch(e){}
-      const ranked=rankPairs(sc,aiRef.current);
+      const ranked=rankPairs(sc,{});
       // Zlato (XAUUSD) — sesterská implementace k index.html refreshData()/
       // m.html loadDataMobile() (viz komentáře tam pro plné odůvodnění).
       // Vlastní COT/retail/cena, žádný ekonomický kalendář — proto NENÍ
@@ -3551,7 +3552,7 @@ function App(){
                 {top.filter(p=>p.conviction>=3).slice(0,3).map(p=>(
                   <div key={p.pair} onClick={()=>setSelected({...p,rankLabel:p.pair})} style={{display:"flex",alignItems:"center",gap:10,padding:"6px 0",borderBottom:"1px solid rgba(240,180,41,.1)",cursor:"pointer"}}>
                     <span style={{fontWeight:900,fontSize:13}}>{FLAGS[p.base]}{FLAGS[p.quote]} {p.pair}</span>
-                    <span style={{color:p.dir==="BUY"?"#2ed3a0":"#f85149",fontWeight:700,fontSize:11}}>{p.dir}</span>
+                    <span style={{color:p.dir==="BUY"?"#2ed3a0":"#f85149",fontWeight:700,fontSize:11}}>{p.flat?"bez směru":p.dir}</span>
                     <span style={{color:"#f0b429",fontSize:11}}>{"★".repeat(p.conviction||0)}{"☆".repeat(5-(p.conviction||0))}</span>
                     <span style={{fontSize:9,color:"#8b949e",flex:1}}>{(p.convictionReasons||[]).slice(0,2).join(" · ")}</span>
                     {forecasts[p.pair]&&<span style={{fontSize:10,color:"#8b949e"}}>{forecasts[p.pair].prob}% {forecasts[p.pair].dir}</span>}

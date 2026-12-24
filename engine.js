@@ -3127,7 +3127,7 @@ function rankPairs(scores,aiAnalyses){
     const cotCrowded=(cotPctB!=null&&(cotPctB>=88||cotPctB<=12))||(cotPctQ!=null&&(cotPctQ>=88||cotPctQ<=12));
     const yieldDiffRaw=(CENTRAL_BANK_RATES[base]||0)-(CENTRAL_BANK_RATES[quote]||0);
     const yieldLabel=Math.abs(yieldDiffRaw)>=1.5?(yieldDiffRaw>0?`${base} +${yieldDiffRaw.toFixed(2)}%`:`${quote} +${Math.abs(yieldDiffRaw).toFixed(2)}%`):"";
-    const pairObj={pair,base,quote,dir:diff>0?"BUY":"SELL",strong:diff>0?base:quote,weak:diff>0?quote:base,
+    const pairObj={pair,base,quote,dir:diff>0?"BUY":"SELL",flat:diff===0,strong:diff>0?base:quote,weak:diff>0?quote:base,
       diff:parseFloat(Math.abs(diff).toFixed(2)),s1:sB,s2:sQ,
       corrGroup:corrGroup||null,cotCrowded,yieldLabel,cotPctBase:cotPctB,cotPctQuote:cotPctQ};
     const cv=calcConvictionScore(pairObj,scores,aiAnalyses||{});
@@ -3371,6 +3371,12 @@ async function fetchActionRetail(){
   return null;
 }
 function getCanonicalSent(){ return (_RETAIL_LATEST&&_RETAIL_LATEST.ccy)||null; }
+// Štítek u retailu: z jakého zdroje je POSLEDNÍ bod, který vstoupil do skóre (points[last].source).
+// Graf se dál kreslí jen z Myfxbooku (isMyfxbookRetailPoint); když skóre jede z náhradního zdroje, ukáže se upozornění.
+function getRetailScoreSourceNote(){
+  const pt=_RETAIL_LATEST; if(!pt||!pt.source||isMyfxbookRetailPoint(pt)) return "";
+  return "⚠ náhradní zdroj FXSSI, jiná metodika";
+}
 // Odkud pro daný pár pochází retail číslo — pro štítek v UI.
 //   "direct"    = skutečně měřeno providerem (dnes 14 z 28 párů)
 //   "estimated" = dopočet (ccy[báze] + (100−ccy[kvóta]))/2; průměrování stlačuje
