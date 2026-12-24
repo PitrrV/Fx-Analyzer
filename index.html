@@ -12,7 +12,7 @@
 <script src="https://cdnjs.cloudflare.com/ajax/libs/babel-standalone/7.23.5/babel.min.js" integrity="sha384-1qlE7MZPM2pHD/pBZCU/yB8UCP52RYL8bge/qNdfNBCWToySp8/M+JL2waXU4hjJ" crossorigin="anonymous"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js" integrity="sha384-+mbV2IY1Zk/X1p/nWllGySJSUN8uMs+gUAN10Or95UBH0fpj6GfKgPmgC5EXieXG" crossorigin="anonymous"></script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.117.0/dist/umd/supabase.js" integrity="sha384-xPW3QHswsICVC2mW6BFNwMbhpLkbZ133fKOhxNx3QGGgAOJfL3O9t8r2aWn1aez6" crossorigin="anonymous"></script>
-<script src="engine.js?v=20261224b"></script>
+<script src="engine.js?v=20261224c"></script>
 <script src="sync.js?v=20261224a"></script>
 <script src="Trading%20Denik/journal-stats.js?v=20261113a"></script>
 <script src="Trading%20Denik/mt5-journal-ui.js?v=20261120a"></script>
@@ -268,7 +268,7 @@ class FXApp extends React.Component{
   }
   skipSplash(){ clearTimeout(this._splashCap); clearTimeout(this._splashGreetT); this.setState({splashPhase:'hidden'}); }
   async doSync(reload){ this.setState({syncBusy:true,syncMsg:'⏳ Synchronizuji…'});
-    try{ const st=await window.Sync.syncNow(); this.setState({syncMsg:`✅ Sloučeno: ${st.events} událostí · ${st.cotWeeks} COT týdnů · ${st.trades} obchodů · ${st.keys} klíčů`+(reload?' — obnovuji…':'')}); if(reload){ setTimeout(()=>location.reload(),1000); } else { this.refreshData(); } }
+    try{ const st=await window.Sync.syncNow(); this.setState({syncMsg:`✅ Sloučeno: ${st.events} událostí · ${st.cotWeeks} COT týdnů · ${st.trades} obchodů · klíče zůstávají jen v tomto zařízení`+(reload?' — obnovuji…':'')}); if(reload){ setTimeout(()=>location.reload(),1000); } else { this.refreshData(); } }
     catch(e){ this.setState({syncMsg:'⚠ '+(e&&e.message||e)}); } this.setState({syncBusy:false}); }
   async loginOrRegister(){ const email=this.state.syncEmail, pw=this.state.syncPw;
     if(!email.trim()||pw.length<6){ this.setState({syncMsg:'Zadej e-mail a heslo (min. 6 znaků).'}); return; }
@@ -3126,7 +3126,7 @@ class FXApp extends React.Component{
           ' → Repository access: „Only select repositories" → ',h('b',null,'PitrrV/Fx-Analyzer'),' → Permissions → Contents: ',h('b',null,'Read and write'),'. Nic jiného nepovoluj.'),
         h('input',{defaultValue:(localStorage.getItem('gh_pat')||''),onBlur:e=>self.setKey('gh_pat',e.target.value),placeholder:'github_pat_… (fine-grained, jen tenhle repo)',type:'password',autoCapitalize:'off',autoCorrect:'off',spellCheck:false,style:fld})),
       h('div',{style:self.card({padding:'22px 24px',marginTop:14})},
-        self.ptitle('🔑 API klíče','Ukládají se lokálně + sync do cloudu'),
+        self.ptitle('🔑 API klíče','Klíče zůstávají jen v tomto zařízení'),
         (()=>{ const lab=(t,extra)=>h('label',{style:{fontSize:11,color:T.dim,display:'block',marginBottom:4,marginTop:4}},t,extra&&h('span',{style:{color:T.green,marginLeft:6,fontWeight:700}},extra));
           const keyInput=(k,ph,type)=>h('input',{defaultValue:(localStorage.getItem(k)||''),onBlur:e=>self.setKey(k,e.target.value),placeholder:ph,type:type||'text',autoCapitalize:'off',autoCorrect:'off',spellCheck:false,style:fld});
           return h('div',null,

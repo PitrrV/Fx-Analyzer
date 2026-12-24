@@ -21,7 +21,7 @@
 <!-- Cloud sync (Supabase) -->
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.117.0/dist/umd/supabase.js" integrity="sha384-xPW3QHswsICVC2mW6BFNwMbhpLkbZ133fKOhxNx3QGGgAOJfL3O9t8r2aWn1aez6" crossorigin="anonymous"></script>
 <!-- SDÍLENÝ ENGINE (plain script → běží před babel scriptem, funkce jsou globální) -->
-<script src="engine.js?v=20261224b"></script>
+<script src="engine.js?v=20261224c"></script>
 <script src="sync.js?v=20261224a"></script>
 <script src="Trading%20Denik/journal-stats.js?v=20261113a"></script>
 <script src="Trading%20Denik/mt5-journal-ui.js?v=20261120a"></script>
@@ -1198,7 +1198,7 @@ function SyncCard({onSynced}){
   async function doSync(reload){
     setBusy(true);setMsg("⏳ Synchronizuji…");
     try{ const st=await window.Sync.syncNow();
-      setMsg(`✅ Sloučeno: ${st.events} událostí · ${st.cotWeeks} COT týdnů · ${st.trades} obchodů · ${st.keys} klíčů`+(reload?" — obnovuji…":""));
+      setMsg(`✅ Sloučeno: ${st.events} událostí · ${st.cotWeeks} COT týdnů · ${st.trades} obchodů · klíče zůstávají jen v tomto zařízení`+(reload?" — obnovuji…":""));
       if(onSynced)onSynced();
       if(reload) setTimeout(()=>location.reload(),1000);
     }catch(e){ setMsg("⚠ "+(e&&e.message||e)); }
@@ -1310,7 +1310,8 @@ function SettingsTab({onSaved}){
         <div className="muted" style={{fontSize:10,marginTop:5}}>Při rozdílu skóre PC ↔ mobil porovnej tenhle řádek na obou zařízeních.</div>
       </div>}
       <div className="card">
-        <div style={{fontWeight:800,marginBottom:10}}>API klíče</div>
+        <div style={{fontWeight:800,marginBottom:4}}>API klíče</div>
+        <div className="muted" style={{fontSize:11,marginBottom:8}}>Klíče zůstávají jen v tomto zařízení.</div>
         <label className="muted" style={{fontSize:12}}>FMP (kalendář)</label>
         <input className="fld" value={fmp} onChange={e=>setFmp(e.target.value)} placeholder="FMP API key" autoCapitalize="off" autoCorrect="off"/>
         <label className="muted" style={{fontSize:12}}>Finnhub (volitelné)</label>
