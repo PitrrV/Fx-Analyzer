@@ -65,9 +65,16 @@ function getWeight(name=""){
 // FF zapisuje některé hodnoty se znakem (BoJ "<1.25%") — parseFloat("<1.25%") je NaN
 // a překvapení by se tiše ignorovalo.
 function _evNum(x){ return parseFloat(String(x==null?"":x).replace(/^[<>~≈\s]+/,"")); }
+// Přípony a tisícové čárky: "1.02M" proti "998K" se musí porovnat ve stejné jednotce.
+function _evUnit(x){ const m=String(x==null?"":x).trim().match(/[\d.]\s*([KMBT])$/i); return m?{K:1e3,M:1e6,B:1e9,T:1e12}[m[1].toUpperCase()]:1; }
+function _evPair(actual,estimate){
+  const c=x=>String(x==null?"":x).replace(/,(?=\d{3}(?!\d))/g,"");
+  const a=_evNum(c(actual)),e=_evNum(c(estimate)),ua=_evUnit(actual),ue=_evUnit(estimate);
+  return [ua===ue?a:a*ua/ue,e]; // vše v jednotce odhadu, stejná přípona = čísla beze změny
+}
 function eventDirection(ev){
   const meta=getEventMeta(ev.event);if(!meta) return 0;
-  const a=_evNum(ev.actual),e=_evNum(ev.estimate),prev=_evNum(ev.prev||ev.previous);
+  const [a,e]=_evPair(ev.actual,ev.estimate),prev=_evNum(ev.prev||ev.previous);
   if(isNaN(a)||isNaN(e)) return 0;
   let dir=0;
   if(meta.dir==="pmi"){
@@ -83,7 +90,7 @@ function eventDirection(ev){
   return dir;
 }
 function surpriseStrength(ev){
-  const a=_evNum(ev.actual),e=_evNum(ev.estimate);
+  const [a,e]=_evPair(ev.actual,ev.estimate);
   if(isNaN(a)||isNaN(e)) return 1;
   const denom=Math.max(Math.abs(e),1);
   const pct=Math.min(0.6,Math.abs(a-e)/denom*8); // jemné zvýraznění překvapení, ale bez převrácení celého skóre
@@ -1015,8 +1022,8 @@ async function fetchActionCOTHistory(){
     // Paměťová serverová řada (nezávislá na kvótě localStorage) — viz _cotPctSeries.
     try{
       const lk=Object.keys(j.weeks).sort().pop(); if(lk&&j.weeks[lk]) _cotSrvMem.latest={date:cotWeekKey(lk),week:j.weeks[lk]};
-      const m={}; Object.entries(j.weeks).forEach(([d,w])=>{ if(w&&w.scores) m[cotWeekKey(d)]=w.scores; });
-      const mk=Object.keys(m).sort().slice(-COT_PCT_WINDOW);
+      const m={}; Object.entries(j.weeks).forEach(([d,w])=>{ if(w&&w.scores) m[cotWeekKey(d)]=_cotUsedScores(w); });
+      const mk=_cotWindowKeys(Object.keys(m));
       if(mk.length>=12){ _cotSrvMem.pct={}; mk.forEach(k=>_cotSrvMem.pct[k]=m[k]); }
       const c={};
       Object.entries(j.weeks).forEach(([d,w])=>{
@@ -1024,7 +1031,7 @@ async function fetchActionCOTHistory(){
         Object.entries(w.raw).forEach(([ccy,r])=>{ if(r&&(Number.isFinite(r.levRatio)||Number.isFinite(r.assetRatio))) row[ccy]={levRatio:r.levRatio,assetRatio:r.assetRatio}; });
         if(Object.keys(row).length) c[cotWeekKey(d)]=row;
       });
-      const ck2=Object.keys(c).sort().slice(-COT_PCT_WINDOW);
+      const ck2=_cotWindowKeys(Object.keys(c));
       if(ck2.length>=12){ _cotSrvMem.cat={}; ck2.forEach(k=>_cotSrvMem.cat[k]=c[k]); }
     }catch(e){}
     // Proaktivně drž ≥ ~20 % volno (jen z obnovitelné cache seas_daily_*).
@@ -1055,8 +1062,8 @@ async function fetchActionCOTHistory(){
     // proto čte výhradně tenhle snapshot, identický na všech zařízeních.
     try{
       const srv={};
-      Object.entries(j.weeks).forEach(([d,w])=>{ if(w&&w.scores) srv[cotWeekKey(d)]=w.scores; });
-      const sk=Object.keys(srv).sort().slice(-COT_PCT_WINDOW);
+      Object.entries(j.weeks).forEach(([d,w])=>{ if(w&&w.scores) srv[cotWeekKey(d)]=_cotUsedScores(w); });
+      const sk=_cotWindowKeys(Object.keys(srv));
       const srvTrim={}; sk.forEach(k=>srvTrim[k]=srv[k]);
       if(sk.length>=12) _lsSetSafe("cot_pct_server",JSON.stringify(srvTrim));
     }catch(e){}
@@ -1076,7 +1083,7 @@ async function fetchActionCOTHistory(){
         });
         if(Object.keys(row).length) srvCat[cotWeekKey(d)]=row;
       });
-      const ck=Object.keys(srvCat).sort().slice(-COT_PCT_WINDOW);
+      const ck=_cotWindowKeys(Object.keys(srvCat));
       const srvCatTrim={}; ck.forEach(k=>srvCatTrim[k]=srvCat[k]);
       if(ck.length>=12) _lsSetSafe("cot_pct_server_cat",JSON.stringify(srvCatTrim));
     }catch(e){}
@@ -1801,8 +1808,11 @@ function mergeFFHistory(fresh,opts){
     if(!e||!e.event||!e.time||!ffIsTracked(e)) continue;   // jen sledované měny
     const k=ffHistKey(e),prev=map.get(k);
     freshKeys.add(k); const t=new Date(e.time).getTime(); if(!isNaN(t)){ if(t<fMin)fMin=t; if(t>fMax)fMax=t; }
-    if(!prev) map.set(k,e);
-    else if((!prev.actual&&e.actual)||(!prev.estimate&&e.estimate)||(!prev.prev&&e.prev)) map.set(k,{...prev,...e});
+    if(!prev){ map.set(k,e); continue; }
+    // Úplný zdroj (pruneMissing) opravuje i vyplněná pole, dílčí import jen doplňuje. Prázdné pole nikdy nepřepíše hodnotu.
+    const full=Object.fromEntries(Object.entries(e).filter(([,v])=>v!==""&&v!=null));
+    if(opts&&opts.pruneMissing) map.set(k,{...prev,...full});
+    else if((!prev.actual&&e.actual)||(!prev.estimate&&e.estimate)||(!prev.prev&&e.prev)) map.set(k,{...prev,...full});
   }
   // Přeplánované události: záznam bez actual v rozsahu čerstvého kalendáře, který
   // v něm už není, je fantom (NZ CPI 19.10. → 21.10.; German WPI 14.9. → 15.9.).
@@ -2075,7 +2085,17 @@ function buildEventWatch(calData,upcoming){
 // −0.25 u 208+), favored<=15 kladný na 4t, a "crowded" penalizace ve forecastu
 // (favored>=85: avg −0.11 %) zůstává s daty konzistentní. Percentil už NEmění váhy
 // skóre (viz getDynamicWeights) — slouží forecastu a zobrazení.
-const COT_PCT_WINDOW=104; // 2 roky týdenních reportů
+const COT_PCT_WINDOW=104; // 2 roky; u FX COT se měří dny (104×7), ne počet reportů — od 12/2026 vycházejí dva týdně
+function _cotWindowKeys(keys,weeks=COT_PCT_WINDOW){
+  const s=keys.slice().sort(), last=Date.parse(s[s.length-1]); if(!Number.isFinite(last)) return s;
+  const from=new Date(last-weeks*7*86400000).toISOString().slice(0,10);
+  return s.filter(k=>k>from);
+}
+// Skóre, která opravdu používá getCOTScore: JPY = obrácení asset manažeři, ostatní uložená kombinace.
+function _cotUsedScores(w){
+  const r=w&&w.raw&&w.raw.JPY;
+  return r&&Number.isFinite(r.assetRatio)?{...w.scores,JPY:parseFloat((-Math.max(-3,Math.min(3,r.assetRatio*6))).toFixed(1))}:(w&&w.scores)||{};
+}
 // Řada pro percentil: primárně ČISTĚ serverový snapshot (cot_pct_server, ukládá
 // fetchActionCOTHistory — identický soubor pro všechna zařízení), fallback lokální
 // cot_hist jen dokud se snapshot poprvé nestáhne. Lokální union historie má na
@@ -2085,14 +2105,13 @@ function _cotPctSeries(currency){
   try{
     const srv=_cotSrvMem.pct||JSON.parse(localStorage.getItem("cot_pct_server")||"null");
     if(srv&&typeof srv==="object"){
-      const vals=Object.keys(srv).sort().slice(-COT_PCT_WINDOW).map(k=>srv[k]?.[currency]).filter(v=>typeof v==="number");
+      const vals=_cotWindowKeys(Object.keys(srv)).map(k=>srv[k]?.[currency]).filter(v=>typeof v==="number");
       if(vals.length>=12) return vals;
     }
   }catch(e){}
   try{
     const hist=loadCOTHistory();
-    const entries=Object.entries(hist).sort(([a],[b])=>new Date(a)-new Date(b)).slice(-COT_PCT_WINDOW);
-    return entries.map(([,w])=>w.scores?.[currency]).filter(v=>typeof v==="number");
+    return _cotWindowKeys(Object.keys(hist)).map(k=>_cotUsedScores(hist[k])[currency]).filter(v=>typeof v==="number");
   }catch(e){return [];}
 }
 function getCOTPercentile(currency){
@@ -2729,8 +2748,9 @@ function calcConvictionScore(pair,scores,aiAnalyses){
   if(pair.diff>=2.0){stars++;reasons.push("Fundamenty: "+(isBuy?"+":"−")+pair.diff.toFixed(1));}
   // 4. COT not crowded against direction
   const cotB=scores[pair.base]?.cot_pct;
-  const crowded=cotB!=null&&((isBuy&&cotB>=88)||(!isBuy&&cotB<=12));
-  if(cotB!=null&&!crowded&&pair.diff>=1){stars++;reasons.push("COT "+pair.base+": "+cotB+"p");} // bez COT dat žádná hvězda
+  const cotQ=scores[pair.quote]?.cot_pct;
+  const crowded=(cotB!=null&&((isBuy&&cotB>=88)||(!isBuy&&cotB<=12)))||(cotQ!=null&&((isBuy&&cotQ<=12)||(!isBuy&&cotQ>=88)));
+  if(cotB!=null&&cotQ!=null&&!crowded&&pair.diff>=1){stars++;reasons.push("COT "+pair.base+": "+cotB+"p, "+pair.quote+": "+cotQ+"p");} // bez COT dat žádná hvězda
   // 5. AI Analysis confluence
   const ai=aiAnalyses?.[pair.pair];
   if(ai){const ab=ai.bias==="BULLISH"||ai.entry_setup?.direction==="BUY";if(ab===isBuy){stars++;reasons.push("AI "+ai.tf+": "+ai.bias+" "+ai.confidence+"%");}}
@@ -2787,7 +2807,7 @@ function scoreCurrency(events,currency,cotData,sentData){
   for(const ev of matched){
     const rel=eventRelevance(currency,ev);if(!rel) continue;
     const meta=getEventMeta(ev.event);if(!meta) continue;
-    const a=parseFloat(ev.actual),e2=parseFloat(ev.estimate);
+    const a=_evNum(ev.actual),e2=_evNum(ev.estimate);
     if(isNaN(a)||isNaN(e2)) continue;
     const baseW=meta.w, dir=eventDirection(ev);if(!dir) continue;
     const r=recency(ev.time), surprise=surpriseStrength(ev), w=baseW*rel.factor*surprise;
@@ -2911,15 +2931,17 @@ function getShortTermFundScore(currency,events,days=DAY_WINDOW){
     if(!(t>=cutoff&&t<=now)||!ev.actual) continue;
     const rel=eventRelevance(currency,ev);if(!rel||rel.type!=="direct") continue; // jen přímé → CHF nepřebírá EUR
     const meta=getEventMeta(ev.event);if(!meta) continue;
-    const a=parseFloat(ev.actual),e2=parseFloat(ev.estimate);
+    const a=_evNum(ev.actual),e2=_evNum(ev.estimate);
     if(isNaN(a)||isNaN(e2)) continue;
     const dir=eventDirection(ev);if(!dir) continue;
     const w=meta.w*surpriseStrength(ev);
     score+=dir*w;weight+=w;
     items.push({event:ev.event,cat:meta.cat,beat:dir>0,actual:ev.actual,estimate:ev.estimate,time:ev.time});
   }
-  const norm=weight>0?Math.max(-10,Math.min(10,(score/weight)*10)):0;
-  return{score:parseFloat(norm.toFixed(1)),count:items.length,items};
+  // Zobrazená hodnota má stejné tlumení n/(n+3) jako scoreCurrency: jediná zpráva není ±10, ale ±2,5.
+  // raw (bez tlumení) slouží jen pro směr v detectFundamentalConflict, aby se štítky páru nezměnily.
+  const norm=weight>0?Math.max(-10,Math.min(10,(score/weight)*10)):0, n=items.length;
+  return{score:parseFloat((norm*n/(n+3)).toFixed(1)),raw:parseFloat(norm.toFixed(1)),count:n,items};
 }
 function detectFundamentalConflict(pair,scores,calData,upcoming,days=DAY_WINDOW){
   const ev=mergeEvents(calData,upcoming);
@@ -2927,7 +2949,7 @@ function detectFundamentalConflict(pair,scores,calData,upcoming,days=DAY_WINDOW)
   const ltDir=ltDiff>=0?"BUY":"SELL";
   const stB=getShortTermFundScore(pair.base,ev,days);
   const stQ=getShortTermFundScore(pair.quote,ev,days);
-  const stDiff=stB.score-stQ.score;
+  const stDiff=stB.raw-stQ.raw;
   if(stB.count+stQ.count===0) return{hasData:false,ltDir};
   const stDir=stDiff>0.3?"BUY":stDiff<-0.3?"SELL":"FLAT";
   return{hasData:true,ltDir,stDir,conflict:stDir!=="FLAT"&&stDir!==ltDir,stB,stQ,stDiff:parseFloat(stDiff.toFixed(1))};
@@ -3036,12 +3058,20 @@ function isPairFlipped(pair,hours=36){
 // Dřív se párovalo jen podle prvního slova názvu → CAD "Core Retail Sales" bral
 // US Core PPI/CPI/PCE; zkreslených bylo 137 ze 168 nadcházejících událostí.
 function _evNameNorm(s){ return String(s||"").toLowerCase().replace(/\s+/g," ").trim(); }
+// Index historie podle názvu, staví se jednou pro dané pole (dřív se celá historie procházela pro každou událost a pár).
+let _evHistIdx={src:null,len:0,map:null};
+function _evHistIndex(calData){
+  if(_evHistIdx.src===calData&&_evHistIdx.len===calData.length) return _evHistIdx.map;
+  const map=new Map();
+  for(const e of calData){ if(!e.actual||!e.estimate) continue; const k=_evNameNorm(e.event); const l=map.get(k); if(l) l.push(e); else map.set(k,[e]); }
+  _evHistIdx={src:calData,len:calData.length,map};
+  return map;
+}
 function getEventHistoryTrend(eventName,currency,calData,country){
   const name=_evNameNorm(eventName), cc=String(country||"").toUpperCase();
-  const history=calData.filter(e=>{
-    if(_evNameNorm(e.event)!==name) return false;
+  const history=(_evHistIndex(calData).get(name)||[]).filter(e=>{
     if(cc&&String(e.country||"").toUpperCase()!==cc) return false;
-    return eventRelevance(currency,e)&&e.actual&&e.estimate;
+    return eventRelevance(currency,e);
   }).sort((a,b)=>new Date(b.time)-new Date(a.time)).slice(0,6);
   if(!history.length) return{trend:"neznámý",score:0};
   let wS=0,wT=0;
@@ -3117,7 +3147,7 @@ function getCOTNetSeries(currency,limit=104,category='lev'){
   // Leveraged Funds samotných).
   const field=category==='asset'?'assetNet':'levNet';
   const hist=loadCOTHistory();
-  const all=Object.keys(hist).sort((a,b)=>new Date(a)-new Date(b)).slice(-limit);
+  const all=_cotWindowKeys(Object.keys(hist),limit);
   const dates=[],values=[];
   for(const d of all){
     const r=hist[d]?.raw?.[currency];
@@ -3143,7 +3173,7 @@ function getCOTCategoryPercentile(currency,category='lev',limit=104){
     try{
       const srv=_cotSrvMem.cat||JSON.parse(localStorage.getItem("cot_pct_server_cat")||"null");
       if(srv&&typeof srv==="object"){
-        const vals=Object.keys(srv).sort().slice(-limit)
+        const vals=_cotWindowKeys(Object.keys(srv),limit)
           .map(k=>srv[k]?.[currency]?.[field])
           .filter(v=>Number.isFinite(v))
           .map(v=>Math.max(-3,Math.min(3,v*6)));
@@ -3152,7 +3182,7 @@ function getCOTCategoryPercentile(currency,category='lev',limit=104){
     }catch(e){}
     if(!scores){
       const hist=loadCOTHistory();
-      const dates=Object.keys(hist).sort((a,b)=>new Date(a)-new Date(b)).slice(-limit);
+      const dates=_cotWindowKeys(Object.keys(hist),limit);
       scores=[];
       for(const d of dates){
         const r=hist[d]?.raw?.[currency];
@@ -3250,7 +3280,7 @@ function unionCalHistory(cal,extra){
     const k=ffHistKey(e),prev=map.get(k);
     // Lokál doplní chybějící pole, ale u "actual" má přednost server (revize, např.
     // ADP 29,0K lokálně vs. 30,5K na serveru — dřív vyhrával lokál).
-    map.set(k,prev?{...prev,...Object.fromEntries(Object.entries(e).filter(([f,v])=>v!==""&&v!=null&&!(f==="actual"&&prev.actual))),}:e);
+    map.set(k,prev?{...prev,...Object.fromEntries(Object.entries(e).filter(([f,v])=>v!==""&&v!=null&&!((f==="actual"||f==="estimate"||f==="prev")&&prev[f]))),}:e);
   }
   return [...map.values()].sort((a,b)=>new Date(a.time)-new Date(b.time));
 }

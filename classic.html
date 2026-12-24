@@ -2754,7 +2754,8 @@ function btAggregate(trades){
 // Jádro: projde COT historii × páry, spočítá forward výnos ve směru COT biasu.
 function runCOTBacktest(usdValue,cotHist,pctMap,opts){
   const {horizonWeeks,diffThreshold,avoidExtremes}=opts;
-  const dates=Object.keys(cotHist).filter(d=>/^\d{4}-\d{2}-\d{2}$/.test(d)).sort();
+  // Od 14. 12. 2026 vycházejí dva reporty týdně: do testu jen poslední v týdnu (jako onePerWeek v backtest-cot.js), jinak se vzorky překrývají.
+  const dates=(()=>{const by={};Object.keys(cotHist).filter(d=>/^\d{4}-\d{2}-\d{2}$/.test(d)).sort().forEach(d=>{const t=Date.parse(d),mon=t-((new Date(t).getUTCDay()+6)%7)*86400000;by[mon]=d;});return Object.values(by).sort();})();
   const horizonMs=horizonWeeks*7*86400000;const trades=[];const byPair={};
   for(const pr of STANDARD_PAIRS){
     for(const d of dates){
