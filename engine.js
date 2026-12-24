@@ -876,23 +876,28 @@ function cotDateKey(s){
   }
   return s; // nešlo rozparsovat — nech být (lepší než ztratit záznam)
 }
-// CFTC COT je vždy "as of" úterý — cotDateKey() jen normalizuje FORMÁT, tahle navíc
-// opraví klíč spadající na pondělí (fantom z časového posunu, viz cotDateKey výše).
+// CFTC COT bylo do 15. 12. 2026 vždy "as of" úterý. Od 16. 12. 2026 CFTC vydává report
+// dvakrát týdně: ve středu pondělní pozice a v pátek středeční (klíč = den pozic).
+// cotDateKey() jen normalizuje FORMÁT, tahle navíc opraví klíč spadající na pondělí
+// (fantom z časového posunu, viz cotDateKey výše) — JEN pro starou úterní historii
+// před COT_2X_FROM; od něj je pondělí platný den pozic a posun se nedělá.
 // Použij VŠUDE, kde se COT historie klíčuje ze syrového zdroje (server cron, live
 // API, cloud sync) — ne jen v jednorázové migraci. Jinak stará chyba v cizích datech
 // (starý serverový soubor, cloud s dřívější verzí) pořád dokola přepisuje lokální
 // úklid při každém dalším merge/syncu a fantom se pořád vrací (viz reálný nález:
 // 23.6→29.6→30.6 v grafu, opravilo se lokálně, ale příští sync/refresh ho vrátil).
+var COT_2X_FROM="2026-12-14";
 function cotWeekKey(s){
   const k=cotDateKey(s);
-  if(new Date(k+"T00:00:00Z").getUTCDay()===1){
+  if(k<COT_2X_FROM&&new Date(k+"T00:00:00Z").getUTCDay()===1){
     const d=new Date(k+"T00:00:00Z"); d.setUTCDate(d.getUTCDate()+1);
     return d.toISOString().slice(0,10);
   }
   return k;
 }
-// CFTC TFF report_date je VŽDY úterý — klíč cot_hist na jiný den je strukturálně
-// vadný (typicky fantom z .htm proxy fallbacku, kde se nepodařilo vyčíst
+// Do 15. 12. 2026 byl CFTC TFF report_date VŽDY úterý; od COT_2X_FROM (14. 12. 2026)
+// jsou platné dny pozic pondělí až pátek (pondělní a středeční report). Klíč cot_hist na
+// jiný den je strukturálně vadný (typicky fantom z .htm proxy fallbacku, kde se nepodařilo vyčíst
 // "Positions as of" a asOf spadlo na DNEŠNÍ datum — viz fetchCOTAuto). Fantom
 // se seřadí jako nejnovější týden a otráví všechno, co čte "poslední týden"
 // (getLatestCOTScores → COT skóre, getCOTLongShort → 100% long panely, grafy),
@@ -901,18 +906,32 @@ function cotWeekKey(s){
 // úklid), saveCOTSnapshot (nevznikne), fetchActionCOTHistory (nepřežije merge)
 // a sync.js mergeObj (nevrátí se z cloudu).
 function isValidCOTWeekKey(k){
-  return /^\d{4}-\d{2}-\d{2}$/.test(k)&&new Date(k+"T00:00:00Z").getUTCDay()===2;
+  if(!/^\d{4}-\d{2}-\d{2}$/.test(k)) return false;
+  const wd=new Date(k+"T00:00:00Z").getUTCDay();
+  return k>=COT_2X_FROM?(wd>=1&&wd<=5):wd===2;
+}
+// Dřívější verze enginu posunula pondělní report na úterý (14.→15. 12.). Taková
+// posunutá kopie by s pravým pondělním klíčem počítala stejný report dvakrát.
+// Po 14. 12. 2026: je-li úterní klíč a den před ním má vlastní klíč, úterní je posunutá kopie.
+function dropShiftedCOT(hist){
+  for(const k of Object.keys(hist)){
+    if(k<COT_2X_FROM||new Date(k+"T00:00:00Z").getUTCDay()!==2) continue;
+    const d=new Date(k+"T00:00:00Z"); d.setUTCDate(d.getUTCDate()-1);
+    if(hist[d.toISOString().slice(0,10)]) delete hist[k];
+  }
+  return hist;
 }
 // Migrace při každém načtení: přepiš staré textové klíče (z proxy fallbacku) na
-// ISO, slij duplicity a ZAHOĎ ne-úterní fantomové záznamy.
+// ISO, slij duplicity, ZAHOĎ fantomové záznamy (neplatný den pozic) a posunuté kopie.
 function migrateCOTHistoryKeys(){
   try{
     const hist=loadCOTHistory(); const out={}; let changed=false;
     for(const k of Object.keys(hist)){
       const nk=cotWeekKey(k); if(nk!==k) changed=true;
-      if(!isValidCOTWeekKey(nk)){ changed=true; continue; } // fantom (ne-úterý) pryč
+      if(!isValidCOTWeekKey(nk)){ changed=true; continue; } // fantom (neplatný den pozic) pryč
       if(!out[nk] || String(hist[k]?.updatedAt||"")>String(out[nk]?.updatedAt||"")) out[nk]=hist[k];
     }
+    const n0=Object.keys(out).length; dropShiftedCOT(out); if(Object.keys(out).length!==n0) changed=true;
     if(changed){
       const keys=Object.keys(out).sort((a,b)=>new Date(a)-new Date(b)).slice(-320);
       const trimmed={}; keys.forEach(k=>trimmed[k]=out[k]);
@@ -923,10 +942,10 @@ function migrateCOTHistoryKeys(){
 function saveCOTSnapshot(scores,meta){
   try{
     const key=cotWeekKey(meta?.asOf);
-    // Ne-úterní klíč = nepodařilo se spolehlivě určit datum reportu → do trvalé
+    // Neplatný klíč = nepodařilo se spolehlivě určit datum reportu → do trvalé
     // historie NEZAPISOVAT (cot_data/cot_meta se uloží dál a server sync je
     // při dalším načtení srovná; historie musí zůstat čistá).
-    if(!isValidCOTWeekKey(key)){ try{console.warn("saveCOTSnapshot: přeskočen ne-úterní klíč",key);}catch(e){} return; }
+    if(!isValidCOTWeekKey(key)){ try{console.warn("saveCOTSnapshot: přeskočen neplatný klíč",key);}catch(e){} return; }
     const hist=loadCOTHistory();
     // Server je pro svůj týden autoritativní — živý fetch ho NIKDY nepřepisuje.
     // Reálný nález: vadný .htm fallback parse (levShort=0 → "100 % long") s PLATNÝM
@@ -1024,7 +1043,8 @@ async function fetchActionCOTHistory(){
       // vs správných 40/60 a 33/67 ze serveru — cloud merge dřív řešil jen updatedAt).
       hist[key]={...week,src:"server"};
     }
-    // Fantomové ne-úterní klíče nesmí přežít merge (viz isValidCOTWeekKey).
+    // Fantomové klíče a posunuté kopie nesmí přežít merge (viz isValidCOTWeekKey, dropShiftedCOT).
+    dropShiftedCOT(hist);
     const keys=Object.keys(hist).filter(isValidCOTWeekKey).sort((a,b)=>new Date(a)-new Date(b)).slice(-320);
     const trimmed={};keys.forEach(k=>trimmed[k]=hist[k]);
     _lsSetSafe("cot_hist",JSON.stringify(trimmed));
@@ -1231,7 +1251,8 @@ async function fetchCOTAuto(){
       const txt=await fetchTextWithFallback(url);
       const parsed=parseCOTFinancialText(txt);
       if(cotRawLooksDegenerate(parsed.raw)) throw new Error("COT .htm parse vrátil degenerovaná data (~100 % na jedné straně u více měn) — formát stránky se změnil, data zahazuji");
-      const asOf=(txt.match(/Positions as of\s+([^\n<]+)/i)||[])[1]?.trim()||new Date().toISOString().split("T")[0];
+      const asOf=(txt.match(/Positions as of\s+([^\n<]+)/i)||[])[1]?.trim();
+      if(!asOf||!Number.isFinite(Date.parse(asOf))) throw new Error("COT .htm: nenalezeno datum reportu, data zahazuji");
       const meta={source:url+" (fallback)",asOf,updatedAt:new Date().toISOString(),raw:parsed.raw,via:"proxy_text",apiError:String(apiErr?.message||apiErr)};
       saveCOT(parsed.scores);saveCOTMeta(meta);saveCOTSnapshot(parsed.scores,meta);
       return{scores:parsed.scores,meta};
@@ -3564,17 +3585,23 @@ function getDataFreshness(){
       out.push({label:"Kalendář",hours:parseFloat(h.toFixed(1)),level:!miss.length?"ok":h<6?"warn":"bad",note:miss.length?miss.length+" událostí bez výsledku":"výsledky aktuální"});
     } else push("Kalendář",localStorage.getItem("action_cal_updated"),6,26);
   }catch(e){push("Kalendář",null,6,26);}
-  // COT: proti OČEKÁVANÉMU reportu (úterní data vychází v pátek 19:30 UTC). Dřív
-  // limit 9 dní od úterka → „ZPOŽDĚNO“ ~44 h každý týden do příchodu reportu.
+  // COT: proti OČEKÁVANÉMU reportu. CFTC vydává od 16. 12. 2026 dvakrát týdně: ve středu
+  // pondělní a v pátek středeční pozice, 15:30 ET (19:30 UTC v létě, 20:30 v zimě; 19:45 UTC
+  // pokrývá obojí). Poslední očekávaný report = poslední st/pá 19:45 UTC + 2 h rezerva.
   try{
     let asOf=null; try{ const l=_cotLatestWeek(); asOf=l&&l.date; }catch(e){}
     if(!asOf){ const m=loadCOTMeta(); asOf=m&&m.asOf; }
     if(!asOf) push("COT",null,0,0);
     else{
-      const d=new Date(now); d.setUTCHours(0,0,0,0); d.setUTCDate(d.getUTCDate()-((d.getUTCDay()-2+7)%7)); // poslední úterý
-      let exp=d.getTime(); if(now<exp+3*86400000+19.5*3600000+3600000) exp-=7*86400000; // jeho report ještě nevyšel (+1 h rezerva)
-      const have=Date.parse(String(asOf).slice(0,10)+"T00:00:00Z");
-      const late=now-(exp+3*86400000+19.5*3600000);
+      let rel=0;
+      for(let i=0;i<=7;i++){
+        const t=new Date(now-i*86400000), wd=t.getUTCDay(); if(wd!==3&&wd!==5) continue;
+        const at=Date.UTC(t.getUTCFullYear(),t.getUTCMonth(),t.getUTCDate(),19,45);
+        if(at+2*3600000<=now&&at>rel) rel=at;
+      }
+      const exp=Date.parse(new Date(rel-2*86400000).toISOString().slice(0,10)+"T00:00:00Z"); // st→po, pá→st
+      const have=Date.parse(cotDateKey(asOf)+"T00:00:00Z");
+      const late=now-rel;
       out.push({label:"COT",hours:parseFloat(((now-have)/3600000).toFixed(1)),level:have>=exp?"ok":late<3*86400000?"warn":"bad",note:"poslední report "+String(asOf).slice(0,10)});
     }
   }catch(e){push("COT",null,216,336);}
