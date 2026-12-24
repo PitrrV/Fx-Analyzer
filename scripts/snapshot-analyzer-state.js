@@ -23,7 +23,7 @@ if (alerts && alerts.seasonal) store["seasonal_radar_since"] = JSON.stringify(al
 
 const engineSrc = fs.readFileSync(path.join(ROOT, "engine.js"), "utf8");
 const names = ["CURRENCIES", "STANDARD_PAIRS", "FUND_HIST_WINDOW_WEEKS", "CENTRAL_BANK_RATES", "mapFFEvent", "capEventsWindow", "scoreCurrency", "rankPairs",
-  "getLatestCOTScores", "loadCOT", "loadSentiment", "autoUpdateFromCalendar", "applyAutoRiskSentiment"].join(",");
+  "getLatestCOTScores", "loadCOT", "loadSentiment", "autoUpdateFromCalendar", "applyAutoRiskSentiment", "getDiffBand", "buildForecastV5", "deriveUpcomingFromEvents"].join(",");
 const E = new Function("window", "localStorage", "__prices", "__vix", engineSrc + "\n;if(__prices){_PRICES=__prices;}\nif(__vix){_VIX_LATEST=__vix;}\nreturn {" + names + "};")({}, localStorageStub, prices, vix);
 
 const cal = tryJSON("data/calendar_hist.json") || readJSON("data/calendar.json");
@@ -45,11 +45,19 @@ for (const c of E.CURRENCIES) {
   cotOut[c] = r ? { lev_long: r.levLong, lev_short: r.levShort, lev_net: r.levNet, asset_long: r.assetLong, asset_short: r.assetShort, asset_net: r.assetNet, flow: r.flow == null ? null : r.flow } : null;
 }
 let ranked = [];
-try { ranked = E.rankPairs(scores, {}).map((p) => ({ pair: p.pair, dir: p.dir, diff: +(+p.diff).toFixed(3), conviction: p.conv ?? p.conviction ?? null })); } catch (e) {}
+const upcoming = E.deriveUpcomingFromEvents(events), biasState = (alerts && alerts.biasState) || {};
+try { ranked = E.rankPairs(scores, {}).map((p) => {
+  let f = null; try { f = E.buildForecastV5(p, scores, calScoring, upcoming); } catch (e) {}
+  return { pair: p.pair, dir: p.dir, diff: +(+p.diff).toFixed(3), conviction: p.conv ?? p.conviction ?? null,
+    band: E.getDiffBand(p.diff), fdir: f ? f.dir : null, prob: f ? f.prob : null, pBuy: f ? f.pBuy : null, flippedAt: (biasState[p.pair] || {}).flippedAt || null };
+}); } catch (e) { console.log("Snímek párů selhal:", e.message); }
+const calEnd = cal.events.reduce((m, e) => (e.date > m ? e.date : m), ""), calStatus = tryJSON("data/calendar_status.json");
+const engineV = (fs.readFileSync(path.join(ROOT, "index.html"), "utf8").match(/engine\.js\?v=(\w+)/) || [])[1] || null;
 const sources = {
+  engine: { version: engineV },
   cot: { report_week: lastWeek || null, updated: cotHist.updated || null },
-  retail: { point_time: retailLatest ? retailLatest.t : null, updated: retailHist ? retailHist.updated || null : null },
-  calendar: { updated: cal.updated || null },
+  retail: { point_time: retailLatest ? retailLatest.t : null, updated: retailHist ? retailHist.updated || null : null, source: retailLatest ? retailLatest.source || null : null },
+  calendar: { updated: cal.updated || null, end: calEnd || null, auto: !(calStatus && calStatus.ok === false) },
   vix: { updated: vix ? vix.updated || null : null },
   prices: { updated: prices ? prices.updated || null : null },
   bias_alerts: { updated: alerts ? alerts.updated || null : null },
