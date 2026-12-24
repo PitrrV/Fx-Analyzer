@@ -4,13 +4,13 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>AT Trading FX Analyzer</title>
-<script src="https://cdnjs.cloudflare.com/ajax/libs/react/18.2.0/umd/react.production.min.js"></script>
-<script src="https://cdnjs.cloudflare.com/ajax/libs/react-dom/18.2.0/umd/react-dom.production.min.js"></script>
-<script src="https://cdnjs.cloudflare.com/ajax/libs/babel-standalone/7.23.5/babel.min.js"></script>
-<script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js"></script>
-<script src="engine.js?v=20261224b"></script>
-<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.117.0"></script>
-<script src="sync.js?v=20261224a"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/react/18.2.0/umd/react.production.min.js" integrity="sha384-tMH8h3BGESGckSAVGZ82T9n90ztNXxvdwvdM6UoR56cYcf+0iGXBliJ29D+wZ/x8" crossorigin="anonymous"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/react-dom/18.2.0/umd/react-dom.production.min.js" integrity="sha384-bm7MnzvK++ykSwVJ2tynSE5TRdN+xL418osEVF2DE/L/gfWHj91J2Sphe582B1Bh" crossorigin="anonymous"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/babel-standalone/7.23.5/babel.min.js" integrity="sha384-1qlE7MZPM2pHD/pBZCU/yB8UCP52RYL8bge/qNdfNBCWToySp8/M+JL2waXU4hjJ" crossorigin="anonymous"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js" integrity="sha384-+mbV2IY1Zk/X1p/nWllGySJSUN8uMs+gUAN10Or95UBH0fpj6GfKgPmgC5EXieXG" crossorigin="anonymous"></script>
+<script src="engine.js?v=20261224c"></script>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.117.0/dist/umd/supabase.js" integrity="sha384-xPW3QHswsICVC2mW6BFNwMbhpLkbZ133fKOhxNx3QGGgAOJfL3O9t8r2aWn1aez6" crossorigin="anonymous"></script>
+<script src="sync.js?v=20261224b"></script>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500;600;700&display=swap" rel="stylesheet">
@@ -171,7 +171,7 @@ function SyncSection(){
   async function doSync(reload){
     setBusy(true);setMsg("⏳ Synchronizuji…");
     try{ const st=await window.Sync.syncNow();
-      setMsg(`✅ Sloučeno: ${st.events} událostí · ${st.cotWeeks} COT týdnů · ${st.trades} obchodů · ${st.keys} klíčů`+(reload?" — obnovuji…":""));
+      setMsg(`✅ Sloučeno: ${st.events} událostí · ${st.cotWeeks} COT týdnů · ${st.trades} obchodů · klíče zůstávají jen v tomto zařízení`+(reload?" — obnovuji…":""));
       if(reload) setTimeout(()=>location.reload(),1000);
     }catch(e){ setMsg("⚠ "+(e&&e.message||e)); }
     setBusy(false);
@@ -305,6 +305,7 @@ function SettingsOverlay({fhKey,avKey,onSave,onClose,onImported}){
             </select>
           </div>}
         </div>
+        <div style={{color:"#8b949e",fontSize:11,marginBottom:6}}>Klíče zůstávají jen v tomto zařízení (nesynchronizují se do cloudu).</div>
         <label style={{color:"#8b949e",fontSize:11,display:"block",marginBottom:3}}>Finnhub API klíč</label>
         <input value={fh} onChange={e=>setFh(e.target.value)} style={inp}/>
         <label style={{color:"#8b949e",fontSize:11,display:"block",marginBottom:3}}>FMP klíč <span style={{color:"#2ed3a0"}}>(kalendář, 15 měs zdarma)</span></label>
@@ -506,7 +507,7 @@ function PairRow({p,rank,selected,onClick,forecast,aiData,dailyState,note,isFav,
   const statusColor=(dailyState&&dailyState.color)||ac;
   // Jednotné prahy s PC/mobilem (dřív tu byly vlastní >=5/>=2.5) — viz BAND_THRESHOLDS v engine.js
   const bandName=(typeof getDiffBand==="function")?getDiffBand(p.diff):null;
-  const band=bandName==="silný"?{l:"SILNÝ",c:"#2ed3a0",bg:"rgba(46,211,160,.12)"}:bandName==="sweetspot"?{l:"SWEETSPOT",c:"#d29922",bg:"rgba(210,153,34,.12)"}:{l:"SLABÝ",c:"#8b93a3",bg:"rgba(139,147,163,.1)"};
+  const band=bandName==="silný"?{l:"VELKÝ ROZDÍL",c:"#2ed3a0",bg:"rgba(46,211,160,.12)"}:bandName==="sweetspot"?{l:"STŘEDNÍ ROZDÍL",c:"#d29922",bg:"rgba(210,153,34,.12)"}:{l:"MALÝ ROZDÍL",c:"#8b93a3",bg:"rgba(139,147,163,.1)"};
   const mono={fontFamily:"'JetBrains Mono',monospace"};
   // Samostatný 24h Δ ukazatel páru — žádný vliv na p.diff/skóre/rank.
   let d24=null;
@@ -531,12 +532,12 @@ function PairRow({p,rank,selected,onClick,forecast,aiData,dailyState,note,isFav,
         </div>
         <div style={{display:"flex",alignItems:"center",gap:5}}>
           <span title={isFav?"Odebrat z oblíbených":"Přidat do oblíbených"} onClick={e=>{e.stopPropagation();onToggleFav&&onToggleFav(p.pair);}} style={{fontSize:14,cursor:"pointer",color:isFav?"#f0b429":(hovered?"rgba(240,180,41,0.45)":"transparent"),userSelect:"none",lineHeight:1,transition:"color .15s"}}>{isFav?"★":"☆"}</span>
-          <span style={{...mono,fontWeight:700,fontSize:10.5,letterSpacing:".06em",color:ac,background:buy?"rgba(46,211,160,.1)":"rgba(255,84,112,.1)",border:"1px solid "+ac+"38",borderRadius:6,padding:"2px 7px"}}>{p.dir}</span>
+          <span style={{...mono,fontWeight:700,fontSize:10.5,letterSpacing:".06em",color:ac,background:buy?"rgba(46,211,160,.1)":"rgba(255,84,112,.1)",border:"1px solid "+ac+"38",borderRadius:6,padding:"2px 7px"}}>{p.flat?"bez směru":p.dir}</span>
         </div>
       </div>
       <div style={{display:"flex",alignItems:"baseline",gap:10,marginTop:11}}>
         <span style={{...mono,fontSize:23,fontWeight:700,color:ac,lineHeight:1}}>{(buy?"+":"-")+p.diff.toFixed(1)}</span>
-        <span style={{fontSize:9,fontWeight:700,letterSpacing:".1em",color:band.c,background:band.bg,borderRadius:5,padding:"3px 7px"}}>{band.l}</span>
+        <span title={typeof BAND_DISCLAIMER!=="undefined"?BAND_DISCLAIMER:""} style={{fontSize:9,fontWeight:700,letterSpacing:".1em",color:band.c,background:band.bg,borderRadius:5,padding:"3px 7px",cursor:"help"}}>{band.l}</span>
         {d24&&<span title="Změna skóre páru za posledních ~24h" style={{...mono,fontSize:9,fontWeight:700,letterSpacing:".04em",color:d24.color,background:d24.color+"1c",border:"1px solid "+d24.color+"44",borderRadius:5,padding:"3px 7px"}}>{d24.label}</span>}
         {(()=>{let px1=null;try{px1=getPriceMomentum(p.pair,1);}catch(e){}if(px1==null)return null;const c=px1>0.03?"#2ed3a0":px1<-0.03?"#ff5470":"#8b93a3";return <span title="Dnešní reakce trhu (změna ceny od posledního denního záznamu)" style={{...mono,fontSize:9,fontWeight:700,letterSpacing:".04em",color:c,background:c+"1c",border:"1px solid "+c+"44",borderRadius:5,padding:"3px 7px"}}>{"px "+(px1>0?"+":"")+px1.toFixed(2)+"%"}</span>;})()}
         {f.prob&&<span style={{...mono,fontSize:11,color:probColor,marginLeft:"auto"}}>{f.prob+"% "+(f.dir||"")+" 14d"}</span>}
@@ -968,7 +969,7 @@ function CalibrationBadge(){
     const b=robust.slice().sort((a,x)=>(x.pf||0)-(a.pf||0))[0];
     return <span title={"COT-diff složka samostatně; celý engine se kalibruje z data/engine_hist.json. Přepočet "+when} style={{color:"#d29922",cursor:"help"}}>⚡ COT-diff kalibrace: |diff|≥{b.diff}, {b.horizon}t → WR {b.wr}% PF {b.pf} (robustní, {when})</span>;
   }
-  return <span title={"Žádná kombinace prahu a horizontu nemá PF>1 v obou polovinách období (vstup až po publikaci reportu). Pásma SLABÝ/SWEETSPOT/SILNÝ ber jako orientační heuristiku. Přepočet "+when} style={{color:"#8b949e",cursor:"help"}}>ℹ COT-diff sám o sobě aktuálně edge neukazuje ({when}) — pásma jsou heuristika</span>;
+  return <span title={"Žádná kombinace prahu a horizontu nemá PF>1 v obou polovinách období (vstup až po publikaci reportu). Pásma „malý/střední/velký rozdíl“ ber jako orientační heuristiku. Přepočet "+when} style={{color:"#8b949e",cursor:"help"}}>ℹ COT-diff sám o sobě aktuálně edge neukazuje ({when}) — pásma jsou heuristika</span>;
 }
 function CalendarEventRow({e,compact=false,onSetManual}){
   const dt=evDate(e);
@@ -1145,7 +1146,7 @@ function COTPanel({cotData,setCotData,sentData,setSentData,cotMeta,onAutoCOT,onL
           <button onClick={()=>localCotInput.current?.click()} disabled={cotLoading||historyLoading} style={{padding:"6px 14px",background:"#6e7681",border:"none",borderRadius:6,color:"#fff",fontSize:13,fontWeight:500,cursor:"pointer"}}>{historyLoading?"⏳ Importuji":"📂 Import COT z PC"}</button>
           <div style={{display:"flex",flexDirection:"column",alignItems:"flex-start",gap:2}}>
             <button onClick={onAutoRetail} disabled={retailLoading} style={{padding:"6px 14px",background:"#0d7377",border:"none",borderRadius:6,color:"#fff",fontSize:13,fontWeight:500,cursor:"pointer"}}>{retailLoading?"⏳ Načítám retail...":"🔄 Retail Sentiment"}</button>
-            {retailMeta&&<span style={{fontSize:9,color:"#4a6a88",marginLeft:4}}>{retailMeta.method==="cftc_nonreport"?"CFTC ✅":retailMeta.method==="myfxbook"?"MyFxBook ✅":retailMeta.method==="oanda_api"?"OANDA ✅":"COT odv. ⚠️"}</span>}
+            {retailMeta&&<span style={{fontSize:9,color:"#4a6a88",marginLeft:4}}>{retailMeta.method==="cftc_nonreport"?"CFTC ✅":retailMeta.method==="myfxbook"?"MyFxBook ✅":retailMeta.method==="oanda_api"?"OANDA ✅":"COT odv. ⚠️"}</span>}{(typeof getRetailScoreSourceNote==="function"&&getRetailScoreSourceNote())?<span style={{fontSize:9,color:"#d29922",marginLeft:4}}>{getRetailScoreSourceNote()}</span>:null}
           </div>
           <button onClick={saveCurrent} style={{padding:"6px 14px",background:"#238636",border:"none",borderRadius:6,color:"#fff",fontSize:13,fontWeight:500,cursor:"pointer"}}>💾 Uložit</button>
         </div>
@@ -1418,8 +1419,8 @@ function DailyBriefPanel({pair,scores,calData,upcoming,positions,onPosition}){
       {posTxt&&<div style={{fontSize:12,color:conflict?"#ffb3b3":"#d6c089",lineHeight:1.5,marginBottom:6,background:"rgba(255,255,255,.04)",borderRadius:6,padding:"6px 8px"}}>🎯 {posTxt}</div>}
       {c.hasData&&(mk(pair.base,c.stB)||mk(pair.quote,c.stQ))&&
         <div style={{fontSize:11,color:"#8b949e",lineHeight:1.6,borderTop:"1px solid rgba(255,255,255,.06)",paddingTop:6}}>
-          {mk(pair.base,c.stB)&&<div>{mk(pair.base,c.stB)} <b style={{color:lc(c.stB.score)}}>({c.stB.score>0?"+":""}{c.stB.score})</b></div>}
-          {mk(pair.quote,c.stQ)&&<div>{mk(pair.quote,c.stQ)} <b style={{color:lc(c.stQ.score)}}>({c.stQ.score>0?"+":""}{c.stQ.score})</b></div>}
+          {mk(pair.base,c.stB)&&<div>{mk(pair.base,c.stB)} <b style={{color:lc(c.stB.score)}}>({c.stB.score>0?"+":""}{c.stB.score} · {c.stB.count} zpr.)</b></div>}
+          {mk(pair.quote,c.stQ)&&<div>{mk(pair.quote,c.stQ)} <b style={{color:lc(c.stQ.score)}}>({c.stQ.score>0?"+":""}{c.stQ.score} · {c.stQ.count} zpr.)</b></div>}
         </div>}
     </div>
   );
@@ -1585,7 +1586,7 @@ function Detail({pair,scores,forecast,cotMeta,cotData,sentData,aiAnalyses={},cal
   const oilSt=getOilStatus();
   const isCADpair=pair.base==="CAD"||pair.quote==="CAD";
   return <div>
-    <div className="pro-card" style={{padding:0,overflow:"hidden",marginBottom:14}}><div style={{display:"grid",gridTemplateColumns:"1fr 460px",gap:0,alignItems:"stretch"}}><div style={{padding:"18px 22px"}}><div style={{display:"flex",alignItems:"center",gap:14}}><div style={{fontSize:30}}>{FLAGS[pair.base]}{FLAGS[pair.quote]}</div><div><div style={{display:"flex",alignItems:"center",gap:10}}><h2 style={{fontSize:24,margin:0}}>{pair.pair}</h2><span className="pro-pill" style={{background:buy?"#113b20":"#431819",color:ac,border:`1px solid ${ac}55`}}>{pair.dir}</span></div><div style={{color:"#8b949e",fontSize:13,marginTop:4}}>{NAMES[pair.base]} / {NAMES[pair.quote]}</div></div></div></div><div className="pro-stat-grid"><div className="pro-stat"><div className="pro-muted" style={{fontSize:11}}>Score</div><b style={{fontSize:19,color:ac}}>{pair.dir==="BUY"?"+":"-"}{pair.diff.toFixed(1)}</b></div><div className="pro-stat"><div className="pro-muted" style={{fontSize:11}}>Směr</div><b style={{fontSize:19,color:ac}}>{pair.dir} ↗</b></div><div className="pro-stat"><div className="pro-muted" style={{fontSize:11}}>Síla signálu</div><b style={{fontSize:17,color:pair.conviction>=3?"#2ed3a0":"#d29922"}}>{"●".repeat(Math.min(5,pair.conviction||0))}{"○".repeat(Math.max(0,5-(pair.conviction||0)))}</b></div><div className="pro-stat"><div className="pro-muted" style={{fontSize:11}}>14d výhled</div><b style={{fontSize:15,color:probC}}>{fProb}% {forecast?.dir}</b>{forecast&&forecast.calKnown===false&&<div style={{fontSize:10,color:"#d29922"}}>⚠ kalendář neúplný</div>}</div><div className="pro-stat"><div className="pro-muted" style={{fontSize:11}}>Bias</div><b style={{fontSize:15,color:ac}}>{pairBiasScore(pair)}/100</b></div></div></div></div>
+    <div className="pro-card" style={{padding:0,overflow:"hidden",marginBottom:14}}><div style={{display:"grid",gridTemplateColumns:"1fr 460px",gap:0,alignItems:"stretch"}}><div style={{padding:"18px 22px"}}><div style={{display:"flex",alignItems:"center",gap:14}}><div style={{fontSize:30}}>{FLAGS[pair.base]}{FLAGS[pair.quote]}</div><div><div style={{display:"flex",alignItems:"center",gap:10}}><h2 style={{fontSize:24,margin:0}}>{pair.pair}</h2><span className="pro-pill" style={{background:buy?"#113b20":"#431819",color:ac,border:`1px solid ${ac}55`}}>{pair.flat?"bez směru":pair.dir}</span></div><div style={{color:"#8b949e",fontSize:13,marginTop:4}}>{NAMES[pair.base]} / {NAMES[pair.quote]}</div></div></div></div><div className="pro-stat-grid"><div className="pro-stat"><div className="pro-muted" style={{fontSize:11}}>Score</div><b style={{fontSize:19,color:ac}}>{pair.dir==="BUY"?"+":"-"}{pair.diff.toFixed(1)}</b></div><div className="pro-stat"><div className="pro-muted" style={{fontSize:11}}>Směr</div><b style={{fontSize:19,color:ac}}>{pair.flat?"bez směru":pair.dir} ↗</b></div><div className="pro-stat"><div className="pro-muted" style={{fontSize:11}}>Síla signálu</div><b style={{fontSize:17,color:pair.conviction>=3?"#2ed3a0":"#d29922"}}>{"●".repeat(Math.min(5,pair.conviction||0))}{"○".repeat(Math.max(0,5-(pair.conviction||0)))}</b></div><div className="pro-stat"><div className="pro-muted" style={{fontSize:11}}>14d výhled</div><b style={{fontSize:15,color:probC}}>{fProb}% {forecast?.dir}</b>{forecast&&forecast.calKnown===false&&<div style={{fontSize:10,color:"#d29922"}}>⚠ kalendář neúplný</div>}</div><div className="pro-stat"><div className="pro-muted" style={{fontSize:11}}>Bias</div><b style={{fontSize:15,color:ac}}>{pairBiasScore(pair)}/100</b></div></div></div></div>
     <PairScoreHistoryPanel pair={pair}/>
     <ConvictionSummary pair={pair} scores={scores} aiAnalyses={aiAnalyses}/>
     <BiasFlipNotice pair={pair} calData={calData} upcoming={upcoming}/>
@@ -2273,7 +2274,7 @@ STYL:
             <option value="">— žádný —</option>
             {(pairs||[]).slice(0,15).map(p=>(
               <option key={p.pair} value={p.pair}>
-                {p.pair} {p.dir} {p.conviction>=3?"★".repeat(p.conviction):""}
+                {p.pair} {p.flat?"bez směru":p.dir} {p.conviction>=3?"★".repeat(p.conviction):""}
               </option>
             ))}
           </select>
@@ -2410,7 +2411,7 @@ function DailyBriefBar({pairs,scores,calData,upcoming,inline,positions}){
         {Object.entries(rel).map(([c,st])=>{
           const col=st.score>0.5?"#2ed3a0":st.score<-0.5?"#ff4d4d":"#8b949e";
           const dot=st.score>0.5?"🟢":st.score<-0.5?"🔴":"⚪";
-          return <div key={c} style={{fontSize:12,color:"#c9d1d9",marginBottom:2}}>{dot} <b>{FLAGS[c]} {c}</b> — {st.items.map(i=>i.event+" "+(i.beat?"BEAT":"MISS")).slice(0,3).join(", ")} <b style={{color:col}}>({st.score>0?"+":""}{st.score})</b></div>;
+          return <div key={c} style={{fontSize:12,color:"#c9d1d9",marginBottom:2}}>{dot} <b>{FLAGS[c]} {c}</b> — {st.items.map(i=>i.event+" "+(i.beat?"BEAT":"MISS")).slice(0,3).join(", ")} <b style={{color:col}}>({st.score>0?"+":""}{st.score} · {st.count} zpr.)</b></div>;
         })}
         {conflictPairs.length>0&&<div style={{fontSize:12,color:"#ffb3b3",marginTop:4}}>→ <b>{conflictPairs.map(p=>p.pair).join(", ")}</b>: dnes krátkodobě PROTI 14d biasu — vstupy ve směru biasu dnes nehledat.</div>}
       </div>}
@@ -2588,9 +2589,10 @@ function JournalTab({journal,scores,pairs,calData,upcoming,aiAnalyses,selected,o
           <SliceBar label="Conviction ★3+" s={byConvHi}/>
           <SliceBar label="Conviction ★0–2" s={byConvLo}/>
           <div style={{height:8}}/>
-          <SliceBar label="Sweetspot 2–3" s={bandSweet}/>
-          <SliceBar label="Silný 3+" s={bandStrong}/>
-          <SliceBar label="Slabý <2" s={bandWeak}/>
+          <SliceBar label="Střední rozdíl 2–3" s={bandSweet}/>
+          <SliceBar label="Velký rozdíl 3+" s={bandStrong}/>
+          <SliceBar label="Malý rozdíl <2" s={bandWeak}/>
+          <div style={{fontSize:10.5,color:"#8b949e",marginTop:4}}>{typeof BAND_DISCLAIMER!=="undefined"?BAND_DISCLAIMER:""}</div>
           <div style={{height:8}}/>
           <SliceBar label="Whitelist páry" s={listWhite}/>
           <SliceBar label="Greylist páry" s={listGrey}/>
@@ -2754,7 +2756,8 @@ function btAggregate(trades){
 // Jádro: projde COT historii × páry, spočítá forward výnos ve směru COT biasu.
 function runCOTBacktest(usdValue,cotHist,pctMap,opts){
   const {horizonWeeks,diffThreshold,avoidExtremes}=opts;
-  const dates=Object.keys(cotHist).filter(d=>/^\d{4}-\d{2}-\d{2}$/.test(d)).sort();
+  // Od 14. 12. 2026 vycházejí dva reporty týdně: do testu jen poslední v týdnu (jako onePerWeek v backtest-cot.js), jinak se vzorky překrývají.
+  const dates=(()=>{const by={};Object.keys(cotHist).filter(d=>/^\d{4}-\d{2}-\d{2}$/.test(d)).sort().forEach(d=>{const t=Date.parse(d),mon=t-((new Date(t).getUTCDay()+6)%7)*86400000;by[mon]=d;});return Object.values(by).sort();})();
   const horizonMs=horizonWeeks*7*86400000;const trades=[];const byPair={};
   for(const pr of STANDARD_PAIRS){
     for(const d of dates){
@@ -2924,7 +2927,7 @@ function BacktestTab({avKey,cotData}){
             průměr <b style={{color:result.best.avg>=0?"#2ed3a0":"#ff4d4d"}}>{result.best.avg>0?"+":""}{result.best.avg?.toFixed(2)}%</b> / obchod · n={result.best.n}
           </div>
           <div style={{fontSize:11,color:"#8b949e",marginTop:6}}>
-            Engine teď rankuje páry podle <code>diff</code> a „SLABÝ" značí <code>diff&lt;2</code>. Porovnej s řádkem diff=2 v tabulce níž — uvidíš, jestli je práh dobře nastavený.
+            Engine teď rankuje páry podle <code>diff</code> a „malý rozdíl“ značí <code>diff&lt;2</code>. Porovnej s řádkem diff=2 v tabulce níž — uvidíš, jestli je práh dobře nastavený.
           </div>
         </div>}
 
@@ -3307,7 +3310,7 @@ function App(){
       saveScoreHistory(sc);
       saveEngineSnapshot(sc); // forward log celého enginu (pro backtest komponent)
       try{ if(typeof saveScoreDeltaSnapshot==='function') saveScoreDeltaSnapshot(sc); }catch(e){}
-      const ranked=rankPairs(sc,aiRef.current);
+      const ranked=rankPairs(sc,{});
       // Zlato (XAUUSD) — sesterská implementace k index.html refreshData()/
       // m.html loadDataMobile() (viz komentáře tam pro plné odůvodnění).
       // Vlastní COT/retail/cena, žádný ekonomický kalendář — proto NENÍ
@@ -3550,7 +3553,7 @@ function App(){
                 {top.filter(p=>p.conviction>=3).slice(0,3).map(p=>(
                   <div key={p.pair} onClick={()=>setSelected({...p,rankLabel:p.pair})} style={{display:"flex",alignItems:"center",gap:10,padding:"6px 0",borderBottom:"1px solid rgba(240,180,41,.1)",cursor:"pointer"}}>
                     <span style={{fontWeight:900,fontSize:13}}>{FLAGS[p.base]}{FLAGS[p.quote]} {p.pair}</span>
-                    <span style={{color:p.dir==="BUY"?"#2ed3a0":"#f85149",fontWeight:700,fontSize:11}}>{p.dir}</span>
+                    <span style={{color:p.dir==="BUY"?"#2ed3a0":"#f85149",fontWeight:700,fontSize:11}}>{p.flat?"bez směru":p.dir}</span>
                     <span style={{color:"#f0b429",fontSize:11}}>{"★".repeat(p.conviction||0)}{"☆".repeat(5-(p.conviction||0))}</span>
                     <span style={{fontSize:9,color:"#8b949e",flex:1}}>{(p.convictionReasons||[]).slice(0,2).join(" · ")}</span>
                     {forecasts[p.pair]&&<span style={{fontSize:10,color:"#8b949e"}}>{forecasts[p.pair].prob}% {forecasts[p.pair].dir}</span>}

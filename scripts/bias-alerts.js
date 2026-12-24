@@ -75,7 +75,7 @@ function computeLive(prevBiasState) {
     "getGoldRangePosition", "getGoldEfficiencyRatio",
     "getUS100RangePosition", "getUS100EfficiencyRatio",
     "loadGoldPrice", "loadUS100Price",
-    "computeWindowAvgPath",
+    "computeWindowAvgPath", "RPER_OUT_OF_WINDOW",
   ].join(",");
   const factory = new Function(
     "window", "localStorage", "__prices", "__vix",
@@ -137,16 +137,11 @@ function rpErSignal(E, p, sbScore, sqScore) {
   } catch (e) {}
   if (!rp || !er) return null;
   const diff = (sbScore || 0) - (sqScore || 0), NEUTRAL = 0.3;
-  const bandPF = (type, e) => {
-    const bands = type === "SHORT" ? [[0.5, 0.65, 1.19], [0.65, 0.8, 1.37], [0.8, 1.01, 2.45]] : [[0.2, 0.35, 1.66], [0.35, 0.5, 1.39], [0.5, 0.65, 1.64]];
-    const b = bands.find(([lo, hi]) => e >= lo && e < hi) || bands[bands.length - 1];
-    return b[2];
-  };
   if (rp.rp >= 0.8 && er.er > 0.5) {
-    return { type: "SHORT", rp: rp.rp, er: er.er, diff, pf: bandPF("SHORT", er.er), fundBucket: diff > NEUTRAL ? "proti" : diff < -NEUTRAL ? "souhlas" : "neutral" };
+    return { type: "SHORT", rp: rp.rp, er: er.er, diff, fundBucket: diff > NEUTRAL ? "proti" : diff < -NEUTRAL ? "souhlas" : "neutral" };
   }
   if (rp.rp <= 0.2 && er.er >= 0.2 && er.er < 0.65) {
-    return { type: "LONG", rp: rp.rp, er: er.er, diff, pf: bandPF("LONG", er.er), fundBucket: diff < -NEUTRAL ? "proti" : diff > NEUTRAL ? "souhlas" : "neutral" };
+    return { type: "LONG", rp: rp.rp, er: er.er, diff, fundBucket: diff < -NEUTRAL ? "proti" : diff > NEUTRAL ? "souhlas" : "neutral" };
   }
   return null;
 }
@@ -314,7 +309,7 @@ async function sendTelegramMessage(token, chatId, text) {
     const icon = m.type === "SHORT" ? "🔴" : "🟢";
     const bucketTxt = m.fundBucket === "proti" ? " (nesouhlasí)" : m.fundBucket === "souhlas" ? " (souhlasí)" : " (neutrál)";
     blocks.push(`${icon} <b>${escapeTgHtml(m.pair)}</b> — nový Edge Reversal signál (${m.type})\n`
-      + `RP ${Math.round(m.rp * 100)}% · ER ${m.er.toFixed(2)} · historicky PF ${m.pf.toFixed(2)} · fundament ${fmtNum(m.diff)}${bucketTxt}`);
+      + `RP ${Math.round(m.rp * 100)}% · ER ${m.er.toFixed(2)} · mimo ladicí okno PF ${String(E.RPER_OUT_OF_WINDOW.pf.toFixed(2)).replace(".", ",")}, hrana neprokázaná · fundament ${fmtNum(m.diff)}${bucketTxt}`);
   }
   // VYČERPÁNÍ — záměrně hned za "nový signál" blokem výš (ne až za sezónním
   // radarem), ať jsou obě RP+ER zprávy v jedné skupině pohromadě — uživatel

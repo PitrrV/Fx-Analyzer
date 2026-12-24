@@ -224,11 +224,21 @@ function runSweep(series, weeks) {
   return { grid, best, extremeCompare, byPairBest, pctMap, weeksUsed: dates.length, dateFrom: dates[0], dateTo: dates.at(-1), splitAt: midDate };
 }
 
+// Od 14. 12. 2026 vycházejí dva reporty týdně. Do testu jen jeden (poslední v týdnu po–ne), jinak se vzorky překrývají.
+function onePerWeek(weeks) {
+  const by = {};
+  for (const d of Object.keys(weeks).filter((k) => /^\d{4}-\d{2}-\d{2}$/.test(k)).sort()) {
+    const t = Date.parse(d), mon = t - ((new Date(t).getUTCDay() + 6) % 7) * 86400000;
+    by[mon] = d;
+  }
+  return Object.fromEntries(Object.values(by).map((d) => [d, weeks[d]]));
+}
+
 (async () => {
   let cotHist;
   try { cotHist = JSON.parse(fs.readFileSync("data/cot_hist.json", "utf8")); }
   catch (e) { throw new Error("data/cot_hist.json nenalezen/nečitelný: " + e.message); }
-  const weeks = cotHist.weeks || {};
+  const weeks = onePerWeek(cotHist.weeks || {});
   const dates = Object.keys(weeks).filter((d) => /^\d{4}-\d{2}-\d{2}$/.test(d)).sort();
   if (dates.length < BT_MIN_TRADES) throw new Error("Málo COT týdnů pro backtest: " + dates.length);
 

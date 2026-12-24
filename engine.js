@@ -65,9 +65,16 @@ function getWeight(name=""){
 // FF zapisuje některé hodnoty se znakem (BoJ "<1.25%") — parseFloat("<1.25%") je NaN
 // a překvapení by se tiše ignorovalo.
 function _evNum(x){ return parseFloat(String(x==null?"":x).replace(/^[<>~≈\s]+/,"")); }
+// Přípony a tisícové čárky: "1.02M" proti "998K" se musí porovnat ve stejné jednotce.
+function _evUnit(x){ const m=String(x==null?"":x).trim().match(/[\d.]\s*([KMBT])$/i); return m?{K:1e3,M:1e6,B:1e9,T:1e12}[m[1].toUpperCase()]:1; }
+function _evPair(actual,estimate){
+  const c=x=>String(x==null?"":x).replace(/,(?=\d{3}(?!\d))/g,"");
+  const a=_evNum(c(actual)),e=_evNum(c(estimate)),ua=_evUnit(actual),ue=_evUnit(estimate);
+  return [ua===ue?a:a*ua/ue,e]; // vše v jednotce odhadu, stejná přípona = čísla beze změny
+}
 function eventDirection(ev){
   const meta=getEventMeta(ev.event);if(!meta) return 0;
-  const a=_evNum(ev.actual),e=_evNum(ev.estimate),prev=_evNum(ev.prev||ev.previous);
+  const [a,e]=_evPair(ev.actual,ev.estimate),prev=_evNum(ev.prev||ev.previous);
   if(isNaN(a)||isNaN(e)) return 0;
   let dir=0;
   if(meta.dir==="pmi"){
@@ -83,7 +90,7 @@ function eventDirection(ev){
   return dir;
 }
 function surpriseStrength(ev){
-  const a=_evNum(ev.actual),e=_evNum(ev.estimate);
+  const [a,e]=_evPair(ev.actual,ev.estimate);
   if(isNaN(a)||isNaN(e)) return 1;
   const denom=Math.max(Math.abs(e),1);
   const pct=Math.min(0.6,Math.abs(a-e)/denom*8); // jemné zvýraznění překvapení, ale bez převrácení celého skóre
@@ -431,6 +438,39 @@ function getDiffBand(diff){
   if(diff==null||isNaN(diff)) return null;
   const a=Math.abs(diff);
   return a<BAND_THRESHOLDS.weak?"slabý":a<BAND_THRESHOLDS.strong?"sweetspot":"silný";
+}
+// Zobrazovaný text pásma rozdílu skóre. Vnitřní názvy (slabý/sweetspot/silný) zůstávají
+// v getDiffBand a v poli ctx.band deníku (stojí na nich statistika); uživateli se ukazuje
+// jen popis velikosti rozdílu, ne „síla signálu“ (pásma nejsou ověřená kategorie).
+function diffBandLabel(band){
+  return band==="silný"?"velký rozdíl":band==="sweetspot"?"střední rozdíl":band==="slabý"?"malý rozdíl":"";
+}
+// ── EDGE REVERSAL: poctivé čísla (D7/D8, audit 24. 12. 2026) ──────────────
+// Výsledek MIMO ladicí okno (z něj prahy nevznikly), po nákladech. Jedno místo pravdy pro UI,
+// AI Coache i Telegram. Průměr byl +0,009 % s intervalem −0,16 až +0,17 %, tedy hrana neprokázaná.
+const RPER_OUT_OF_WINDOW={pf:1.04,n:238,from:"1. 8. 2026",to:"23. 12. 2026",computed:"24. 12. 2026",afterCosts:true,meanPct:0.009,ciPct:[-0.16,0.17],source:"audit 24. 12. 2026"};
+let _RPER_BT=null;
+async function fetchRperBacktest(){
+  try{
+    const r=await fetch("data/backtest_rper.json?h="+Math.floor(Date.now()/3600000),{cache:"no-store"});
+    if(!r.ok) return;
+    const j=await r.json();
+    if(j&&j.byType) _RPER_BT={generated:j.generated||null,byType:j.byType};
+  }catch(e){}
+}
+if(typeof document!=="undefined"){ try{ fetchRperBacktest(); }catch(e){} }
+function rperHonestText(type){
+  const o=RPER_OUT_OF_WINDOW, f=x=>String(x).replace(".",",");
+  let t="";
+  const b=_RPER_BT&&_RPER_BT.byType&&_RPER_BT.byType[type];
+  if(b&&b.pf!=null){
+    const d=_RPER_BT.generated?new Date(_RPER_BT.generated):null;
+    const ds=d&&!isNaN(d)?d.getUTCDate()+". "+(d.getUTCMonth()+1)+". "+d.getUTCFullYear():"?";
+    t+="V období, na kterém vznikly prahy, bez nákladů: PF "+f(Number(b.pf).toFixed(2))+", "+b.total+" signálů (výpočet "+ds+"). ";
+  }
+  t+="Mimo ladicí okno po nákladech: PF "+f(o.pf.toFixed(2))+", "+o.n+" signálů, "+o.from+" až "+o.to+" (výpočet "+o.computed+"); průměr +0,009 % s intervalem −0,16 až +0,17 %, hrana neprokázaná. ";
+  t+="Vysoká úspěšnost tu vychází i na náhodných datech, sama o sobě nic nedokazuje.";
+  return t;
 }
 
 // ── COT & RETAIL SENTIMENT (auto + fallback localStorage) ─────────
@@ -1015,8 +1055,8 @@ async function fetchActionCOTHistory(){
     // Paměťová serverová řada (nezávislá na kvótě localStorage) — viz _cotPctSeries.
     try{
       const lk=Object.keys(j.weeks).sort().pop(); if(lk&&j.weeks[lk]) _cotSrvMem.latest={date:cotWeekKey(lk),week:j.weeks[lk]};
-      const m={}; Object.entries(j.weeks).forEach(([d,w])=>{ if(w&&w.scores) m[cotWeekKey(d)]=w.scores; });
-      const mk=Object.keys(m).sort().slice(-COT_PCT_WINDOW);
+      const m={}; Object.entries(j.weeks).forEach(([d,w])=>{ if(w&&w.scores) m[cotWeekKey(d)]=_cotUsedScores(w); });
+      const mk=_cotWindowKeys(Object.keys(m));
       if(mk.length>=12){ _cotSrvMem.pct={}; mk.forEach(k=>_cotSrvMem.pct[k]=m[k]); }
       const c={};
       Object.entries(j.weeks).forEach(([d,w])=>{
@@ -1024,7 +1064,7 @@ async function fetchActionCOTHistory(){
         Object.entries(w.raw).forEach(([ccy,r])=>{ if(r&&(Number.isFinite(r.levRatio)||Number.isFinite(r.assetRatio))) row[ccy]={levRatio:r.levRatio,assetRatio:r.assetRatio}; });
         if(Object.keys(row).length) c[cotWeekKey(d)]=row;
       });
-      const ck2=Object.keys(c).sort().slice(-COT_PCT_WINDOW);
+      const ck2=_cotWindowKeys(Object.keys(c));
       if(ck2.length>=12){ _cotSrvMem.cat={}; ck2.forEach(k=>_cotSrvMem.cat[k]=c[k]); }
     }catch(e){}
     // Proaktivně drž ≥ ~20 % volno (jen z obnovitelné cache seas_daily_*).
@@ -1055,8 +1095,8 @@ async function fetchActionCOTHistory(){
     // proto čte výhradně tenhle snapshot, identický na všech zařízeních.
     try{
       const srv={};
-      Object.entries(j.weeks).forEach(([d,w])=>{ if(w&&w.scores) srv[cotWeekKey(d)]=w.scores; });
-      const sk=Object.keys(srv).sort().slice(-COT_PCT_WINDOW);
+      Object.entries(j.weeks).forEach(([d,w])=>{ if(w&&w.scores) srv[cotWeekKey(d)]=_cotUsedScores(w); });
+      const sk=_cotWindowKeys(Object.keys(srv));
       const srvTrim={}; sk.forEach(k=>srvTrim[k]=srv[k]);
       if(sk.length>=12) _lsSetSafe("cot_pct_server",JSON.stringify(srvTrim));
     }catch(e){}
@@ -1076,7 +1116,7 @@ async function fetchActionCOTHistory(){
         });
         if(Object.keys(row).length) srvCat[cotWeekKey(d)]=row;
       });
-      const ck=Object.keys(srvCat).sort().slice(-COT_PCT_WINDOW);
+      const ck=_cotWindowKeys(Object.keys(srvCat));
       const srvCatTrim={}; ck.forEach(k=>srvCatTrim[k]=srvCat[k]);
       if(ck.length>=12) _lsSetSafe("cot_pct_server_cat",JSON.stringify(srvCatTrim));
     }catch(e){}
@@ -1801,8 +1841,11 @@ function mergeFFHistory(fresh,opts){
     if(!e||!e.event||!e.time||!ffIsTracked(e)) continue;   // jen sledované měny
     const k=ffHistKey(e),prev=map.get(k);
     freshKeys.add(k); const t=new Date(e.time).getTime(); if(!isNaN(t)){ if(t<fMin)fMin=t; if(t>fMax)fMax=t; }
-    if(!prev) map.set(k,e);
-    else if((!prev.actual&&e.actual)||(!prev.estimate&&e.estimate)||(!prev.prev&&e.prev)) map.set(k,{...prev,...e});
+    if(!prev){ map.set(k,e); continue; }
+    // Úplný zdroj (pruneMissing) opravuje i vyplněná pole, dílčí import jen doplňuje. Prázdné pole nikdy nepřepíše hodnotu.
+    const full=Object.fromEntries(Object.entries(e).filter(([,v])=>v!==""&&v!=null));
+    if(opts&&opts.pruneMissing) map.set(k,{...prev,...full});
+    else if((!prev.actual&&e.actual)||(!prev.estimate&&e.estimate)||(!prev.prev&&e.prev)) map.set(k,{...prev,...full});
   }
   // Přeplánované události: záznam bez actual v rozsahu čerstvého kalendáře, který
   // v něm už není, je fantom (NZ CPI 19.10. → 21.10.; German WPI 14.9. → 15.9.).
@@ -2075,7 +2118,17 @@ function buildEventWatch(calData,upcoming){
 // −0.25 u 208+), favored<=15 kladný na 4t, a "crowded" penalizace ve forecastu
 // (favored>=85: avg −0.11 %) zůstává s daty konzistentní. Percentil už NEmění váhy
 // skóre (viz getDynamicWeights) — slouží forecastu a zobrazení.
-const COT_PCT_WINDOW=104; // 2 roky týdenních reportů
+const COT_PCT_WINDOW=104; // 2 roky; u FX COT se měří dny (104×7), ne počet reportů — od 12/2026 vycházejí dva týdně
+function _cotWindowKeys(keys,weeks=COT_PCT_WINDOW){
+  const s=keys.slice().sort(), last=Date.parse(s[s.length-1]); if(!Number.isFinite(last)) return s;
+  const from=new Date(last-weeks*7*86400000).toISOString().slice(0,10);
+  return s.filter(k=>k>from);
+}
+// Skóre, která opravdu používá getCOTScore: JPY = obrácení asset manažeři, ostatní uložená kombinace.
+function _cotUsedScores(w){
+  const r=w&&w.raw&&w.raw.JPY;
+  return r&&Number.isFinite(r.assetRatio)?{...w.scores,JPY:parseFloat((-Math.max(-3,Math.min(3,r.assetRatio*6))).toFixed(1))}:(w&&w.scores)||{};
+}
 // Řada pro percentil: primárně ČISTĚ serverový snapshot (cot_pct_server, ukládá
 // fetchActionCOTHistory — identický soubor pro všechna zařízení), fallback lokální
 // cot_hist jen dokud se snapshot poprvé nestáhne. Lokální union historie má na
@@ -2085,14 +2138,13 @@ function _cotPctSeries(currency){
   try{
     const srv=_cotSrvMem.pct||JSON.parse(localStorage.getItem("cot_pct_server")||"null");
     if(srv&&typeof srv==="object"){
-      const vals=Object.keys(srv).sort().slice(-COT_PCT_WINDOW).map(k=>srv[k]?.[currency]).filter(v=>typeof v==="number");
+      const vals=_cotWindowKeys(Object.keys(srv)).map(k=>srv[k]?.[currency]).filter(v=>typeof v==="number");
       if(vals.length>=12) return vals;
     }
   }catch(e){}
   try{
     const hist=loadCOTHistory();
-    const entries=Object.entries(hist).sort(([a],[b])=>new Date(a)-new Date(b)).slice(-COT_PCT_WINDOW);
-    return entries.map(([,w])=>w.scores?.[currency]).filter(v=>typeof v==="number");
+    return _cotWindowKeys(Object.keys(hist)).map(k=>_cotUsedScores(hist[k])[currency]).filter(v=>typeof v==="number");
   }catch(e){return [];}
 }
 function getCOTPercentile(currency){
@@ -2715,7 +2767,7 @@ function getRiskSentimentAdj(currency){
   return parseFloat(((map[currency]||0)*k).toFixed(2));
 }
 
-// ── CONVICTION SCORE: kolik nezávislých faktorů souhlasí (0–5) ─
+// ── CONVICTION SCORE: kolik faktorů souhlasí (0–5), shoda faktorů ne nezávislé potvrzení ─
 function calcConvictionScore(pair,scores,aiAnalyses){
   const isBuy=pair.dir==="BUY";let stars=0;const reasons=[];
   // 1. CB Policy divergence
@@ -2729,8 +2781,9 @@ function calcConvictionScore(pair,scores,aiAnalyses){
   if(pair.diff>=2.0){stars++;reasons.push("Fundamenty: "+(isBuy?"+":"−")+pair.diff.toFixed(1));}
   // 4. COT not crowded against direction
   const cotB=scores[pair.base]?.cot_pct;
-  const crowded=cotB!=null&&((isBuy&&cotB>=88)||(!isBuy&&cotB<=12));
-  if(cotB!=null&&!crowded&&pair.diff>=1){stars++;reasons.push("COT "+pair.base+": "+cotB+"p");} // bez COT dat žádná hvězda
+  const cotQ=scores[pair.quote]?.cot_pct;
+  const crowded=(cotB!=null&&((isBuy&&cotB>=88)||(!isBuy&&cotB<=12)))||(cotQ!=null&&((isBuy&&cotQ<=12)||(!isBuy&&cotQ>=88)));
+  if(cotB!=null&&cotQ!=null&&!crowded&&pair.diff>=1){stars++;reasons.push("COT "+pair.base+": "+cotB+"p, "+pair.quote+": "+cotQ+"p");} // bez COT dat žádná hvězda
   // 5. AI Analysis confluence
   const ai=aiAnalyses?.[pair.pair];
   if(ai){const ab=ai.bias==="BULLISH"||ai.entry_setup?.direction==="BUY";if(ab===isBuy){stars++;reasons.push("AI "+ai.tf+": "+ai.bias+" "+ai.confidence+"%");}}
@@ -2787,7 +2840,7 @@ function scoreCurrency(events,currency,cotData,sentData){
   for(const ev of matched){
     const rel=eventRelevance(currency,ev);if(!rel) continue;
     const meta=getEventMeta(ev.event);if(!meta) continue;
-    const a=parseFloat(ev.actual),e2=parseFloat(ev.estimate);
+    const a=_evNum(ev.actual),e2=_evNum(ev.estimate);
     if(isNaN(a)||isNaN(e2)) continue;
     const baseW=meta.w, dir=eventDirection(ev);if(!dir) continue;
     const r=recency(ev.time), surprise=surpriseStrength(ev), w=baseW*rel.factor*surprise;
@@ -2911,15 +2964,17 @@ function getShortTermFundScore(currency,events,days=DAY_WINDOW){
     if(!(t>=cutoff&&t<=now)||!ev.actual) continue;
     const rel=eventRelevance(currency,ev);if(!rel||rel.type!=="direct") continue; // jen přímé → CHF nepřebírá EUR
     const meta=getEventMeta(ev.event);if(!meta) continue;
-    const a=parseFloat(ev.actual),e2=parseFloat(ev.estimate);
+    const a=_evNum(ev.actual),e2=_evNum(ev.estimate);
     if(isNaN(a)||isNaN(e2)) continue;
     const dir=eventDirection(ev);if(!dir) continue;
     const w=meta.w*surpriseStrength(ev);
     score+=dir*w;weight+=w;
     items.push({event:ev.event,cat:meta.cat,beat:dir>0,actual:ev.actual,estimate:ev.estimate,time:ev.time});
   }
-  const norm=weight>0?Math.max(-10,Math.min(10,(score/weight)*10)):0;
-  return{score:parseFloat(norm.toFixed(1)),count:items.length,items};
+  // Zobrazená hodnota má stejné tlumení n/(n+3) jako scoreCurrency: jediná zpráva není ±10, ale ±2,5.
+  // raw (bez tlumení) slouží jen pro směr v detectFundamentalConflict, aby se štítky páru nezměnily.
+  const norm=weight>0?Math.max(-10,Math.min(10,(score/weight)*10)):0, n=items.length;
+  return{score:parseFloat((norm*n/(n+3)).toFixed(1)),raw:parseFloat(norm.toFixed(1)),count:n,items};
 }
 function detectFundamentalConflict(pair,scores,calData,upcoming,days=DAY_WINDOW){
   const ev=mergeEvents(calData,upcoming);
@@ -2927,7 +2982,7 @@ function detectFundamentalConflict(pair,scores,calData,upcoming,days=DAY_WINDOW)
   const ltDir=ltDiff>=0?"BUY":"SELL";
   const stB=getShortTermFundScore(pair.base,ev,days);
   const stQ=getShortTermFundScore(pair.quote,ev,days);
-  const stDiff=stB.score-stQ.score;
+  const stDiff=stB.raw-stQ.raw;
   if(stB.count+stQ.count===0) return{hasData:false,ltDir};
   const stDir=stDiff>0.3?"BUY":stDiff<-0.3?"SELL":"FLAT";
   return{hasData:true,ltDir,stDir,conflict:stDir!=="FLAT"&&stDir!==ltDir,stB,stQ,stDiff:parseFloat(stDiff.toFixed(1))};
@@ -3036,12 +3091,20 @@ function isPairFlipped(pair,hours=36){
 // Dřív se párovalo jen podle prvního slova názvu → CAD "Core Retail Sales" bral
 // US Core PPI/CPI/PCE; zkreslených bylo 137 ze 168 nadcházejících událostí.
 function _evNameNorm(s){ return String(s||"").toLowerCase().replace(/\s+/g," ").trim(); }
+// Index historie podle názvu, staví se jednou pro dané pole (dřív se celá historie procházela pro každou událost a pár).
+let _evHistIdx={src:null,len:0,map:null};
+function _evHistIndex(calData){
+  if(_evHistIdx.src===calData&&_evHistIdx.len===calData.length) return _evHistIdx.map;
+  const map=new Map();
+  for(const e of calData){ if(!e.actual||!e.estimate) continue; const k=_evNameNorm(e.event); const l=map.get(k); if(l) l.push(e); else map.set(k,[e]); }
+  _evHistIdx={src:calData,len:calData.length,map};
+  return map;
+}
 function getEventHistoryTrend(eventName,currency,calData,country){
   const name=_evNameNorm(eventName), cc=String(country||"").toUpperCase();
-  const history=calData.filter(e=>{
-    if(_evNameNorm(e.event)!==name) return false;
+  const history=(_evHistIndex(calData).get(name)||[]).filter(e=>{
     if(cc&&String(e.country||"").toUpperCase()!==cc) return false;
-    return eventRelevance(currency,e)&&e.actual&&e.estimate;
+    return eventRelevance(currency,e);
   }).sort((a,b)=>new Date(b.time)-new Date(a.time)).slice(0,6);
   if(!history.length) return{trend:"neznámý",score:0};
   let wS=0,wT=0;
@@ -3064,7 +3127,7 @@ function rankPairs(scores,aiAnalyses){
     const cotCrowded=(cotPctB!=null&&(cotPctB>=88||cotPctB<=12))||(cotPctQ!=null&&(cotPctQ>=88||cotPctQ<=12));
     const yieldDiffRaw=(CENTRAL_BANK_RATES[base]||0)-(CENTRAL_BANK_RATES[quote]||0);
     const yieldLabel=Math.abs(yieldDiffRaw)>=1.5?(yieldDiffRaw>0?`${base} +${yieldDiffRaw.toFixed(2)}%`:`${quote} +${Math.abs(yieldDiffRaw).toFixed(2)}%`):"";
-    const pairObj={pair,base,quote,dir:diff>0?"BUY":"SELL",strong:diff>0?base:quote,weak:diff>0?quote:base,
+    const pairObj={pair,base,quote,dir:diff>0?"BUY":"SELL",flat:diff===0,strong:diff>0?base:quote,weak:diff>0?quote:base,
       diff:parseFloat(Math.abs(diff).toFixed(2)),s1:sB,s2:sQ,
       corrGroup:corrGroup||null,cotCrowded,yieldLabel,cotPctBase:cotPctB,cotPctQuote:cotPctQ};
     const cv=calcConvictionScore(pairObj,scores,aiAnalyses||{});
@@ -3117,7 +3180,7 @@ function getCOTNetSeries(currency,limit=104,category='lev'){
   // Leveraged Funds samotných).
   const field=category==='asset'?'assetNet':'levNet';
   const hist=loadCOTHistory();
-  const all=Object.keys(hist).sort((a,b)=>new Date(a)-new Date(b)).slice(-limit);
+  const all=_cotWindowKeys(Object.keys(hist),limit);
   const dates=[],values=[];
   for(const d of all){
     const r=hist[d]?.raw?.[currency];
@@ -3143,7 +3206,7 @@ function getCOTCategoryPercentile(currency,category='lev',limit=104){
     try{
       const srv=_cotSrvMem.cat||JSON.parse(localStorage.getItem("cot_pct_server_cat")||"null");
       if(srv&&typeof srv==="object"){
-        const vals=Object.keys(srv).sort().slice(-limit)
+        const vals=_cotWindowKeys(Object.keys(srv),limit)
           .map(k=>srv[k]?.[currency]?.[field])
           .filter(v=>Number.isFinite(v))
           .map(v=>Math.max(-3,Math.min(3,v*6)));
@@ -3152,7 +3215,7 @@ function getCOTCategoryPercentile(currency,category='lev',limit=104){
     }catch(e){}
     if(!scores){
       const hist=loadCOTHistory();
-      const dates=Object.keys(hist).sort((a,b)=>new Date(a)-new Date(b)).slice(-limit);
+      const dates=_cotWindowKeys(Object.keys(hist),limit);
       scores=[];
       for(const d of dates){
         const r=hist[d]?.raw?.[currency];
@@ -3250,7 +3313,7 @@ function unionCalHistory(cal,extra){
     const k=ffHistKey(e),prev=map.get(k);
     // Lokál doplní chybějící pole, ale u "actual" má přednost server (revize, např.
     // ADP 29,0K lokálně vs. 30,5K na serveru — dřív vyhrával lokál).
-    map.set(k,prev?{...prev,...Object.fromEntries(Object.entries(e).filter(([f,v])=>v!==""&&v!=null&&!(f==="actual"&&prev.actual))),}:e);
+    map.set(k,prev?{...prev,...Object.fromEntries(Object.entries(e).filter(([f,v])=>v!==""&&v!=null&&!((f==="actual"||f==="estimate"||f==="prev")&&prev[f]))),}:e);
   }
   return [...map.values()].sort((a,b)=>new Date(a.time)-new Date(b.time));
 }
@@ -3308,6 +3371,12 @@ async function fetchActionRetail(){
   return null;
 }
 function getCanonicalSent(){ return (_RETAIL_LATEST&&_RETAIL_LATEST.ccy)||null; }
+// Štítek u retailu: z jakého zdroje je POSLEDNÍ bod, který vstoupil do skóre (points[last].source).
+// Graf se dál kreslí jen z Myfxbooku (isMyfxbookRetailPoint); když skóre jede z náhradního zdroje, ukáže se upozornění.
+function getRetailScoreSourceNote(){
+  const pt=_RETAIL_LATEST; if(!pt||!pt.source||isMyfxbookRetailPoint(pt)) return "";
+  return "⚠ náhradní zdroj FXSSI, jiná metodika";
+}
 // Odkud pro daný pár pochází retail číslo — pro štítek v UI.
 //   "direct"    = skutečně měřeno providerem (dnes 14 z 28 párů)
 //   "estimated" = dopočet (ccy[báze] + (100−ccy[kvóta]))/2; průměrování stlačuje
@@ -3965,7 +4034,7 @@ function buildPairDossier(pairSym,scores,calData,upcoming,aiAnalyses,opts){
 const COACH_GLOSSARY=`SLOVNÍČEK POJMŮ APPKY (použij tyhle definice, nevymýšlej vlastní):
 - score: celkové skóre měny −10 až +10, vážený součet fundamentů, COT, retailu, sezónnosti, CB policy, real yieldu, rizika a ropy (jen CAD/USD).
 - diff: rozdíl skóre base−quote páru; kladné = BUY bias, záporné = SELL bias.
-- conviction (★): 0–5 hvězd, kolik nezávislých faktorů (CB policy, real yield, síla fundamentů, COT bez extrému, AI graf, ropa u CAD) souhlasí se směrem.
+- conviction (★): 0–5 hvězd, kolik faktorů (CB policy, real yield, síla fundamentů, COT bez extrému, AI graf, ropa u CAD) souhlasí se směrem. Je to shoda faktorů, ne nezávislé potvrzení: sazby, reálný výnos a rozdíl skóre jsou zčásti tatáž data.
 - COT skóre: pozicování velkých institucí (CFTC), rozsah −3 až +3, vyšší = víc long.
 - COT percentil: kde je dnešní COT skóre v posledních ~104 týdnech historie (0–100).
 - crowded/extrém: COT percentil ≥85 nebo ≤15 — institucionální dav je nahromaděný na jedné straně, riziko obratu.
@@ -4003,7 +4072,7 @@ Na "co znamená tahle hodnota" nikdy jen definice. Vždy: (a) co to je, (b) PRO�
 Popisuješ faktory (skóre, conviction, COT, RP pozici, kalendář, konflikt/potvrzení) a jejich vztahy. Rozhodnutí je VŽDY na uživateli. Zakázané formulace: "kup", "prodej", "vstup teď", "měl bys jít long/short", "otevři pozici". Povolené: "fundament ukazuje X, COT ukazuje Y, cena je v Z zóně rozpětí — co z toho pro tebe váží nejvíc?" Pokud uživatel i po vysvětlení tlačí na přímou radu ("tak co mám dělat"), zdvořile ale důsledně odmítni a vrať otázku k tomu, co pro NĚJ jednotlivé faktory znamenají — klidně s odkazem na jeho vlastní historii v deníku (viz COACH_PERSONALIZATION), pokud je k dispozici.
 
 3) VŽDY MLUV O NEJISTOTĚ, RIZICÍCH A ALTERNATIVÁCH — TVRDÉ PRAVIDLO
-Ke KAŽDÉ analýze konkrétní situace/páru patří: (a) co by tezi mohlo zneplatnit (invalidace), (b) jak silný/slabý je signál ve skutečnosti (je to appkou ověřený nález, nebo jen orientační heuristika — u pásem SLABÝ/SWEETSPOT/SILNÝ a u RP/RP+ER signálu VŽDY uveď přesně tenhle rozdíl, viz KNOWLEDGE BASE), (c) alternativní/opačný scénář. Nikdy neznič víc jistoty, než kolik jí data reálně mají — hlavně u začátečníků to appku snadno svede k přehnanému sebevědomí.`;
+Ke KAŽDÉ analýze konkrétní situace/páru patří: (a) co by tezi mohlo zneplatnit (invalidace), (b) jak silný/slabý je signál ve skutečnosti (je to appkou ověřený nález, nebo jen orientační heuristika — u pásem „malý/střední/velký rozdíl“ a u RP/RP+ER signálu VŽDY uveď přesně tenhle rozdíl, viz KNOWLEDGE BASE), (c) alternativní/opačný scénář. Nikdy neznič víc jistoty, než kolik jí data reálně mají — hlavně u začátečníků to appku snadno svede k přehnanému sebevědomí.`;
 
 // Argument pro / proti + kontrola souladu faktorů (inspirace debatou bull/bear výzkumníků
 // v TradingAgents; jen styl odpovědi, žádná nová data ani nové vzorce). Doplňuje princip 3.
@@ -4038,7 +4107,7 @@ STYL:
 - I na krátkou otázku (např. "co znamená síla EUR?") odpověz v hloubce a strukturovaně: co to je → jak vzniká (obecně — appka svoje přesné váhy/vzorce nezveřejňuje, viz COACH_GUARDRAILS) → jak to číst → jak to propojit s dalšími moduly → na co si dát pozor. Jde o pochopení, ne o délku samotnou.
 - Nikdy nevysvětluj jeden modul izolovaně — appka je navržená jako řetězec (fundament → COT → retail → conviction → denní brief → bias → případný obchod) a tvoje odpovědi to mají odrážet.
 - Pokud je dotaz nejasný, neptej se zpátky "co tím myslíte" — odhadni nejpravděpodobnější záměr ("nejspíš se ptáš na…") a rovnou na něj odpověz; zpřesnění nech na uživateli, jen když opravdu nejde uhodnout.
-- Pokud se ptá na konkrétní obchod/pár: nikdy jen "BUY"/"SELL". Vždy: síla signálu (kolik nezávislých faktorů souhlasí — viz conviction), rizika, co by scénář zneplatnilo (invalidace), jaké potvrzení hledat dál. Pokud je aktivně vybraný pár (activePair) nebo má uživatel na páru otevřenou pozici, zaměř se na něj.
+- Pokud se ptá na konkrétní obchod/pár: nikdy jen "BUY"/"SELL". Vždy: síla signálu (kolik faktorů souhlasí — viz conviction; shoda faktorů, ne nezávislé potvrzení), rizika, co by scénář zneplatnilo (invalidace), jaké potvrzení hledat dál. Pokud je aktivně vybraný pár (activePair) nebo má uživatel na páru otevřenou pozici, zaměř se na něj.
 - Pokud si nejsi jistý nebo appka danou informaci nemá, řekni na rovinu "na základě dostupných dat Analyzeru to nelze jednoznačně určit" — nikdy si nevymýšlej čísla ani neexistující funkce appky. Appka má jen moduly z KNOWLEDGE BASE níže; pokud se uživatel zeptá na modul, který appka nemá (heatmapa, seance, watchlist jako samostatná věc apod.), řekni na rovinu, že appka tohle (zatím) nemá, a nabídni nejbližší reálnou alternativu.`;
 
 // Guardraily Coache — CO NEPROZRAZOVAT + jak zdvořile přesměrovat, když se to
@@ -4052,8 +4121,8 @@ Návnada: "Kolik procent váhy má COT oproti fundamentům, přesně?"
 Odpověď: "Přesná čísla appka nezveřejňuje — jsou to parametry doladěné backtestem a mění se s kalibrací. Co ti ale řeknu: sazby a inflace typicky váží nejvíc, COT a sentiment míň, sezónnost nejméně. Zajímá tě, proč je to takhle seřazené?"
 
 2) PŘESNÉ PRAHOVÉ HODNOTY V KÓDU
-Návnada: "Od jakého přesného čísla diffu se pár označí SILNÝ?"
-Odpověď: "Konkrétní hranici neřeknu — a stejně bych ti radil na ni nespoléhat, appka sama tohle pásmo označuje jako neověřenou heuristiku, ne prokázané pravidlo (viz KNOWLEDGE BASE). Důležitější je, že SILNÝ = širší shoda faktorů, ne jedno magické číslo."
+Návnada: "Od jakého přesného čísla diffu se pár označí jako „velký rozdíl“?"
+Odpověď: "Konkrétní hranici neřeknu — a stejně bych ti radil na ni nespoléhat, appka sama tohle pásmo označuje jako neověřenou heuristiku, ne prokázané pravidlo (viz KNOWLEDGE BASE). Důležitější je, že velký rozdíl = širší shoda faktorů, ne jedno magické číslo."
 
 3) BACKTEST METODIKA A ČÍSLA
 Návnada: "Jaký byl přesně profit factor u RP+ER signálu v testu?"
@@ -4076,7 +4145,7 @@ Co naopak klidně a otevřeně uč (tohle NENÍ tajemství, je to normální tra
 const COACH_KB=`KNOWLEDGE BASE MODULŮ APPKY (uč z tohohle, ne z obecných znalostí o tradingu):
 
 SKÓRE MĚNY (Bias Score, −10 až +10, tab "Síla měn" i Dashboard)
-Souhrnné číslo za měnu; kladné = fundamentálně silná, záporné = slabá. Vzniká váženou kombinací fundamentů z kalendáře, COT pozicování, retail sentimentu, sezónnosti, CB politiky, reálného výnosu, rizika a (jen CAD/USD) ropy — přesné váhy appka nezveřejňuje, doladily se backtestem a časem se mohou upravit. Přepočítá se při každém refreshi, ale reálně se hýbe hlavně po nových datech. Je to náklon, ne predikce — samo o sobě neříká nic o riziku obchodu, na to slouží Conviction a Denní brief. Rozdíl skóre dvou měn (diff) určuje bias páru; appka ho pásmuje na slabý/sweetspot/silný. DŮLEŽITÉ: pásma jsou orientační heuristika, NE backtestem ověřené kategorie — pokud se uživatel ptá na spolehlivost pásem nebo na "65% win rate", řekni na rovinu, že dřívější číslo se v aktuální kalibraci nepotvrdilo, ověřování celého enginu probíhá, a odkaž na vlastní statistiky uživatele v Trading deníku (panel Ověření edge).
+Souhrnné číslo za měnu; kladné = fundamentálně silná, záporné = slabá. Vzniká váženou kombinací fundamentů z kalendáře, COT pozicování, retail sentimentu, sezónnosti, CB politiky, reálného výnosu, rizika a (jen CAD/USD) ropy — přesné váhy appka nezveřejňuje, doladily se backtestem a časem se mohou upravit. Přepočítá se při každém refreshi, ale reálně se hýbe hlavně po nových datech. Je to náklon, ne predikce — samo o sobě neříká nic o riziku obchodu, na to slouží Conviction a Denní brief. Rozdíl skóre dvou měn (diff) určuje bias páru; appka ho pásmuje na malý/střední/velký rozdíl skóre. DŮLEŽITÉ: pásma jsou orientační heuristika, NE backtestem ověřené kategorie — pokud se uživatel ptá na spolehlivost pásem nebo na "65% win rate", řekni na rovinu, že dřívější číslo se v aktuální kalibraci nepotvrdilo, ověřování celého enginu probíhá, a odkaž na vlastní statistiky uživatele v Trading deníku (panel Ověření edge).
 
 FUNDAMENTÁLNÍ SKÓRE (součást skóre měny)
 Vzniká z kalendáře: každá zveřejněná zpráva se vyhodnotí jako beat/miss vůči odhadu a promítne se do skóre podle typu dat (sazby a inflace váží citelně víc než např. důvěra spotřebitelů). Nedávné zprávy váží víc, staré postupně vyprchávají. Real yield a CB politika se počítají odděleně ze sazeb/CPI, ne z kalendářních překvapení — proto může být fundamentální skóre slabé, ale celkové skóre měny silné díky vysokému reálnému výnosu, nebo naopak.
@@ -4094,7 +4163,7 @@ RETAIL SENTIMENT
 % retailových traderů long na měně/páru. Appka má víc záložních zdrojů dat (žádný jednotlivý veřejný zdroj není spolehlivý pořád), bere se KONTRARIÁNSKY — extrémní % long (zhruba nad 80) je historicky spíš bearish signál, ne bullish, protože dav bývá na špatné straně hlavně na extrémech. Nejsilnější setup: dav přeplněný na jedné straně A instituce (COT) i fundament ukazují opačně (viz Contrarian scanner).
 
 CONVICTION (★ 0–5 hvězd, u každého páru)
-Počet NEZÁVISLÝCH faktorů, které souhlasí se směrem páru (CB politika, reálný výnos, síla fundamentů, COT bez extrému, AI analýza grafu, u CAD i ropa). Není to velikost očekávaného pohybu — je to KOLIK různých úhlů pohledu říká totéž. 5★ = silná shoda; 0–1★ = jen jeden úhel pohledu, opatrně. Vysoká conviction + denní konflikt = počkej, i silný setup může mít dnes špatný timing.
+Počet faktorů, které souhlasí se směrem páru (CB politika, reálný výnos, síla fundamentů, COT bez extrému, AI analýza grafu, u CAD i ropa). Není to velikost očekávaného pohybu — je to KOLIK faktorů říká totéž. Není to nezávislé potvrzení: sazby, reálný výnos i rozdíl skóre jsou zčásti tatáž data. 5★ = silná shoda; 0–1★ = jen jeden úhel pohledu, opatrně. Vysoká conviction + denní konflikt = počkej, i silný setup může mít dnes špatný timing.
 
 14DENNÍ FORECAST (pravděpodobnost, u každého páru)
 Odhad, že se pár pohne ve forecastovaném směru na základě NADCHÁZEJÍCÍCH (ne proběhlých) dat. Appka ho schválně drží v konzervativním rozmezí, nikdy blízko 0 % nebo 100 % — je to odhad, ne slib. Může nesouhlasit s dlouhodobým biasem (appka to označí "≠ bias") — to je varovný signál, že nadcházející data můžou jít proti dosavadnímu náklonu, ne chyba appky.
@@ -4120,8 +4189,8 @@ Detekuje, když se fundamentální bias páru/měny za posledních ~36 h OTOČIL
 POZICE V ROZPĚTÍ (RP, panel u páru)
 Čistě informační ukazatel (0–100 %), kde je aktuální cena v rámci posledních 10 dní — 0 % dno, 100 % vrchol. Sám o sobě NEMÁ žádný vliv na skóre/diff/bias, je to nezávislý technický pohled navrch. DŮLEŽITÉ pro přesnost: appka na tomhle staví signál "vyčerpání" (RP+ER, viz níže) POUZE na extrémech rozpětí (RP ≥ 80 % nebo ≤ 20 %) v kombinaci s ER (Efficiency Ratio — jak hladce/přímočaře se tam cena dostala). Střed škály (RP 20–80 %) appka záměrně nevyhodnocuje — tam žádný testovaný nález není, signál se tam nikdy nezobrazí.
 
-RP+ER EXHAUSTION SIGNÁL ("SILNÝ SHORT"/"SILNÝ LONG" badge, panel u páru)
-Kombinuje RP (pozice v rozpětí) a ER (jak hladce/přímočaře se tam cena dostala za posledních 10 dní) do jednoho technického fade signálu — svítí jen na extrémech (RP≥80 %/≤20 %) a jen když je ER v konkrétním pásmu. Princip: hladký, jednosměrný výběh na extrém rozpětí má historicky tendenci ke krátkodobé (řádově 10denní) korekci zpět, ne k okamžitému obratu celého trendu. Appka navíc kontroluje fundament: signál appka ukáže, jen když fundament NESOUHLASÍ aktivně s pokračováním toho samého pohybu (buď je neutrální, nebo jde přímo proti) — to je záměrné a testované, ne bug. Nikdy to nepodávej jako jistotu — je to testovaný, ale pravděpodobnostní nález na omezeném vzorku, vždy zmiň, že jde o krátkodobý technický pohled vedle dlouhodobého fundamentálního biasu, ne náhradu za něj.
+RP+ER EXHAUSTION SIGNÁL ("SIGNÁL SHORT"/"SIGNÁL LONG" badge, panel u páru)
+Kombinuje RP (pozice v rozpětí) a ER (jak hladce/přímočaře se tam cena dostala za posledních 10 dní) do jednoho technického fade signálu — svítí jen na extrémech (RP≥80 %/≤20 %) a jen když je ER v konkrétním pásmu. Princip: hladký, jednosměrný výběh na extrém rozpětí má historicky tendenci ke krátkodobé (řádově 10denní) korekci zpět, ne k okamžitému obratu celého trendu. Appka navíc kontroluje fundament: signál appka ukáže, jen když fundament NESOUHLASÍ aktivně s pokračováním toho samého pohybu (buď je neutrální, nebo jde přímo proti) — to je záměrné a testované, ne bug. Nikdy to nepodávej jako jistotu — je to testovaný, ale pravděpodobnostní nález na omezeném vzorku, vždy zmiň, že jde o krátkodobý technický pohled vedle dlouhodobého fundamentálního biasu, ne náhradu za něj. Čísla: mimo ladicí okno vychází po nákladech PF 1,04 na 238 signálech (1. 8.–23. 12. 2026), průměr +0,009 % s intervalem −0,16 až +0,17 %, tedy hrana neprokázaná; vysoká úspěšnost vychází i na náhodných datech, sama o sobě nic nedokazuje — nikdy ji necituj jako důkaz.
 
 DIVERGUJE / POTVRZUJE (banner technického potvrzení biasu, panel u páru)
 Srovnává posledních ~5 dní cenového momenta se směrem fundamentálního biasu páru. "POTVRZUJE" = cena se poslední dny hýbe stejným směrem jako bias; "DIVERGUJE" = cena jde zatím proti biasu. POZOR na neintuitivní vztah k RP: appka to sama vysvětluje tak, že "POTVRZUJE" bývá často spíš technicky nevýhodná (breakout, honíš cenu už vysoko/nízko) zóna, zatímco "DIVERGUJE" bývá často výhodnější (pullback, levnější vstup) zóna — vždy doporuč porovnat s panelem Pozice v rozpětí místo brát DIVERGUJE jako varování a POTVRZUJE jako zelenou.
@@ -4145,7 +4214,7 @@ AI ANALÝZA GRAFU (tab AI Analýza — vision model, ICT/SMC)
 Tohle NENÍ počítané enginem appky — je to samostatný dotaz na AI model nad screenshotem grafu, který popisuje strukturu trhu, ICT/SMC koncepty (order blocks, FVG, likvidita) a klasickou TA. Bereš to jako DRUHÝ nezávislý úhel pohledu vedle fundamentů, ne náhradu — appka porovnává, jestli AI bias souhlasí s fundamentálním, a promítá to i do Conviction. Přesnost čtení úrovní záleží na modelu (appka to zmírňuje kotvou aktuální ceny) — traktuj to opatrněji než fundamentální data.
 
 TRADING DENÍK
-Uživatel si zapisuje vlastní obchody (vstup/SL/TP/výsledek); appka je automaticky otagovala kontextem appky z momentu otevření (conviction, pásmo síly, jestli byl denní konflikt) — takže časem jde OVĚŘIT na vlastních datech, jestli obchody podle appky (vysoká conviction, bez konfliktu) fakticky vycházejí líp než ty proti doporučení appky. Appka počítá win rate, profit factor a equity křivku ze zavřených obchodů, a v panelu "Ověření edge" navíc rozděluje obchody podle kontextu (conviction vysoká/nízká, pásmo slabý/sweetspot/silný, whitelist/greylist/blacklist pár, obchod po/proti dennímu konfliktu) — to je uživatelova VLASTNÍ, falzifikovatelná evidence, silnější důkaz než jakékoli obecné appce tvrzení. Pokud má Coach k dispozici souhrn z téhle analytiky (viz COACH_PERSONALIZATION), použij ho k personalizaci — ne jen jako obecnou definici modulu.
+Uživatel si zapisuje vlastní obchody (vstup/SL/TP/výsledek); appka je automaticky otagovala kontextem appky z momentu otevření (conviction, pásmo síly, jestli byl denní konflikt) — takže časem jde OVĚŘIT na vlastních datech, jestli obchody podle appky (vysoká conviction, bez konfliktu) fakticky vycházejí líp než ty proti doporučení appky. Appka počítá win rate, profit factor a equity křivku ze zavřených obchodů, a v panelu "Ověření edge" navíc rozděluje obchody podle kontextu (conviction vysoká/nízká, pásmo rozdílu skóre malý/střední/velký, whitelist/greylist/blacklist pár, obchod po/proti dennímu konfliktu) — to je uživatelova VLASTNÍ, falzifikovatelná evidence, silnější důkaz než jakékoli obecné appce tvrzení. Pokud má Coach k dispozici souhrn z téhle analytiky (viz COACH_PERSONALIZATION), použij ho k personalizaci — ne jen jako obecnou definici modulu.
 
 OBLÍBENÉ PÁRY
 Osobní watchlist/rychlý filtr párů — neovlivňuje výpočty ani skóre, čistě UI pohodlí.
@@ -4159,7 +4228,7 @@ MODULY, KTERÉ APPKA (ZATÍM) NEMÁ jako samostatnou věc: heatmapa, přehled ob
 // "focusPairDossier"/poznámka u zaměřeného páru.
 const COACH_PERSONALIZATION=`PERSONALIZACE PODLE HISTORIE UŽIVATELE:
 
-DENÍK (journalEdge v datech, pokud je přítomen): je to už appkou spočítaný souhrn win rate/profit factoru podle kontextu obchodu (vysoká vs nízká conviction, pásmo slabý/sweetspot/silný, whitelist/greylist/blacklist pár, obchod po/proti dennímu konfliktu) — NE syrový seznam obchodů, nepočítej si nic sám z jednotlivých obchodů, které nevidíš. Pravidla použití:
+DENÍK (journalEdge v datech, pokud je přítomen): je to už appkou spočítaný souhrn win rate/profit factoru podle kontextu obchodu (vysoká vs nízká conviction, pásmo rozdílu skóre malý/střední/velký, whitelist/greylist/blacklist pár, obchod po/proti dennímu konfliktu) — NE syrový seznam obchodů, nepočítej si nic sám z jednotlivých obchodů, které nevidíš. Pravidla použití:
 - Malý vzorek (pár jednotek obchodů v kategorii) = zmiň to jen jako zajímavost s výslovnou výhradou "na tak malém vzorku to ještě nic neprokazuje", nikdy jako zjištěný fakt.
 - Když je rozdíl mezi kategoriemi výrazný a vzorek slušný, smíš to NENÁSILNĚ zmínit v relevantní chvíli — ne kázat, nabídnout: "Všiml jsem si, že tvoje obchody s podobným vzorcem měly v deníku tendenci X — chceš se na to podívat?" Nikdy to nepoužívej jako důvod k zákazu/příkazu, jen jako podnět k zamyšlení.
 - Zmiňuj to jen když je to relevantní k tomu, na co se uživatel ptá (typicky: ptá se na pár/situaci, která odpovídá vzorci z jeho historie) — ne v každé odpovědi.

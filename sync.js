@@ -12,7 +12,7 @@
   catch(e){ console.warn("Supabase init selhal:",e); }
 
   // localStorage klíče k synchronizaci
-  const KEYS_SCALAR=["fh","av","fmp","or_key","or_model","or_coach_model","openai_key","openai_coach_model","oanda_token","oanda_env","cot_data","cot_meta","sent_data","positions_ts","v5_fav_pairs_ts","fx_user_name","fx_welcome_enabled","fx_welcome_freq","fx_color_scheme"];
+  const KEYS_SCALAR=["or_model","or_coach_model","openai_coach_model","oanda_env","cot_data","cot_meta","sent_data","positions_ts","v5_fav_pairs_ts","fx_user_name","fx_welcome_enabled","fx_welcome_freq","fx_color_scheme"];
   const KEYS_ARR=["v5_ff_hist","journal","v5_fav_pairs","us100_retail_hist"];           // pole → sloučit (v5_fav_pairs viz výjimka ve smartMerge)
   const KEYS_OBJ=["cot_hist","retail_hist","score_hist","ai_analyses_v1","ai_analyses_del","pair_notes","pair_notes_ts","positions","bias_state","engine_log","forecast_log","v5_cb_rates","us100_cot_hist","us100_score_hist"]; // objekty → sloučit
   // TRANSIENT klíče se NIKDY nesynchronizují — a stripTransient() je navíc aktivně
@@ -23,7 +23,7 @@
   // - fx_welcome_last_date: "uvítání dnes appka už ukázala" — per zařízení
   //   záměrně (ať otevření na mobilu nepřijde o svoje první uvítání dne jen
   //   proto, že appka na PC ho ukázala dřív), viz computeSplashMode v engine.js
-  const TRANSIENT=["v5_ff_cache","fmp_cal_block","fh_cal_block","score_delta_buffer","v5_risk_sent","v5_risk_sent_manual","v5_regime","fx_welcome_last_date"];
+  const TRANSIENT=["v5_ff_cache","fmp_cal_block","fh_cal_block","score_delta_buffer","v5_risk_sent","v5_risk_sent_manual","v5_regime","fx_welcome_last_date","fh","av","fmp","or_key","openai_key","oanda_token"];
   function stripTransient(d){
     if(!d) return d;
     TRANSIENT.forEach(k=>{ if(d._scalar)delete d._scalar[k]; if(d._arr)delete d._arr[k]; if(d._obj)delete d._obj[k]; });
@@ -162,7 +162,7 @@
       events:(merged._arr&&merged._arr.v5_ff_hist?merged._arr.v5_ff_hist.length:0),
       cotWeeks:(merged._obj&&merged._obj.cot_hist?Object.keys(merged._obj.cot_hist).length:0),
       trades:(merged._arr&&merged._arr.journal?merged._arr.journal.length:0),
-      keys:Object.keys(merged._scalar||{}).filter(k=>["fh","av","fmp","or_key"].includes(k)).length,
+      // API klíče se od 24. 12. 2026 nesynchronizují (TRANSIENT) — zůstávají jen v zařízení, proto tu nejsou v počtu.
     };
     return stats;
   }

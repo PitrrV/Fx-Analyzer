@@ -137,7 +137,7 @@ function norm(e) {
     for (const e of events) {
       const p = pk.get(e.title + "|" + e.country + "|" + e.date);
       if (!p) continue;
-      for (const f of ["actual", "forecast", "previous"]) if (!e[f] && p[f]) e[f] = p[f];
+      for (const f of ["actual", "forecast", "previous"]) if (!e[f] && p[f]) { e[f] = p[f]; if (p.src === "manual") e.src = "manual"; }
     }
   }
   const withActual = events.filter((e) => e.actual).length;
@@ -209,8 +209,15 @@ function norm(e) {
   for (const e of hist.events) histMap.set(evKey(e), e);
   for (const e of events) {
     const k = evKey(e), prev = histMap.get(k);
-    if (!prev || (!prev.actual && e.actual) || (!prev.forecast && e.forecast) || (!prev.previous && e.previous)) histMap.set(k, e);
+    // Ruční záznam (src: "manual") po obnově stahování nahradí hodnoty z ForexFactory.
+    if (prev && prev.src === "manual") {
+      const m = { ...prev, ...Object.fromEntries(Object.entries(e).filter(([, v]) => v !== "" && v != null)) };
+      if (e.actual && e.src !== "manual") delete m.src;
+      histMap.set(k, m);
+    } else if (!prev || (!prev.actual && e.actual) || (!prev.forecast && e.forecast) || (!prev.previous && e.previous)) histMap.set(k, e);
   }
+  // Ruční událost bez protějšku ve FF (jiný název?) jen vypsat ke kontrole, nemazat.
+  for (const [k, e] of histMap) if (e.src === "manual" && !events.some((x) => evKey(x) === k) && Date.parse(e.date) >= Date.parse(events[0].date)) console.log("RUČNÍ BEZ PROTĚJŠKU:", k);
   // Přeplánované události: budoucí/nedávný záznam bez actual, který čerstvé okno
   // (všech 9 týdnů staženo) už neobsahuje, je fantom (NZ CPI 19.10. → 21.10.).
   const freshKeys = new Set(events.map(evKey));
