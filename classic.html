@@ -8,9 +8,9 @@
 <script src="https://cdnjs.cloudflare.com/ajax/libs/react-dom/18.2.0/umd/react-dom.production.min.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/babel-standalone/7.23.5/babel.min.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js"></script>
-<script src="engine.js?v=20261201a"></script>
+<script src="engine.js?v=20261224b"></script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.117.0"></script>
-<script src="sync.js?v=20261123a"></script>
+<script src="sync.js?v=20261224a"></script>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500;600;700&display=swap" rel="stylesheet">
@@ -1585,7 +1585,7 @@ function Detail({pair,scores,forecast,cotMeta,cotData,sentData,aiAnalyses={},cal
   const oilSt=getOilStatus();
   const isCADpair=pair.base==="CAD"||pair.quote==="CAD";
   return <div>
-    <div className="pro-card" style={{padding:0,overflow:"hidden",marginBottom:14}}><div style={{display:"grid",gridTemplateColumns:"1fr 460px",gap:0,alignItems:"stretch"}}><div style={{padding:"18px 22px"}}><div style={{display:"flex",alignItems:"center",gap:14}}><div style={{fontSize:30}}>{FLAGS[pair.base]}{FLAGS[pair.quote]}</div><div><div style={{display:"flex",alignItems:"center",gap:10}}><h2 style={{fontSize:24,margin:0}}>{pair.pair}</h2><span className="pro-pill" style={{background:buy?"#113b20":"#431819",color:ac,border:`1px solid ${ac}55`}}>{pair.dir}</span></div><div style={{color:"#8b949e",fontSize:13,marginTop:4}}>{NAMES[pair.base]} / {NAMES[pair.quote]}</div></div></div></div><div className="pro-stat-grid"><div className="pro-stat"><div className="pro-muted" style={{fontSize:11}}>Score</div><b style={{fontSize:19,color:ac}}>{pair.dir==="BUY"?"+":"-"}{pair.diff.toFixed(1)}</b></div><div className="pro-stat"><div className="pro-muted" style={{fontSize:11}}>Směr</div><b style={{fontSize:19,color:ac}}>{pair.dir} ↗</b></div><div className="pro-stat"><div className="pro-muted" style={{fontSize:11}}>Síla signálu</div><b style={{fontSize:17,color:pair.conviction>=3?"#2ed3a0":"#d29922"}}>{"●".repeat(Math.min(5,pair.conviction||0))}{"○".repeat(Math.max(0,5-(pair.conviction||0)))}</b></div><div className="pro-stat"><div className="pro-muted" style={{fontSize:11}}>14d výhled</div><b style={{fontSize:15,color:probC}}>{fProb}% {forecast?.dir}</b></div><div className="pro-stat"><div className="pro-muted" style={{fontSize:11}}>Bias</div><b style={{fontSize:15,color:ac}}>{pairBiasScore(pair)}/100</b></div></div></div></div>
+    <div className="pro-card" style={{padding:0,overflow:"hidden",marginBottom:14}}><div style={{display:"grid",gridTemplateColumns:"1fr 460px",gap:0,alignItems:"stretch"}}><div style={{padding:"18px 22px"}}><div style={{display:"flex",alignItems:"center",gap:14}}><div style={{fontSize:30}}>{FLAGS[pair.base]}{FLAGS[pair.quote]}</div><div><div style={{display:"flex",alignItems:"center",gap:10}}><h2 style={{fontSize:24,margin:0}}>{pair.pair}</h2><span className="pro-pill" style={{background:buy?"#113b20":"#431819",color:ac,border:`1px solid ${ac}55`}}>{pair.dir}</span></div><div style={{color:"#8b949e",fontSize:13,marginTop:4}}>{NAMES[pair.base]} / {NAMES[pair.quote]}</div></div></div></div><div className="pro-stat-grid"><div className="pro-stat"><div className="pro-muted" style={{fontSize:11}}>Score</div><b style={{fontSize:19,color:ac}}>{pair.dir==="BUY"?"+":"-"}{pair.diff.toFixed(1)}</b></div><div className="pro-stat"><div className="pro-muted" style={{fontSize:11}}>Směr</div><b style={{fontSize:19,color:ac}}>{pair.dir} ↗</b></div><div className="pro-stat"><div className="pro-muted" style={{fontSize:11}}>Síla signálu</div><b style={{fontSize:17,color:pair.conviction>=3?"#2ed3a0":"#d29922"}}>{"●".repeat(Math.min(5,pair.conviction||0))}{"○".repeat(Math.max(0,5-(pair.conviction||0)))}</b></div><div className="pro-stat"><div className="pro-muted" style={{fontSize:11}}>14d výhled</div><b style={{fontSize:15,color:probC}}>{fProb}% {forecast?.dir}</b>{forecast&&forecast.calKnown===false&&<div style={{fontSize:10,color:"#d29922"}}>⚠ kalendář neúplný</div>}</div><div className="pro-stat"><div className="pro-muted" style={{fontSize:11}}>Bias</div><b style={{fontSize:15,color:ac}}>{pairBiasScore(pair)}/100</b></div></div></div></div>
     <PairScoreHistoryPanel pair={pair}/>
     <ConvictionSummary pair={pair} scores={scores} aiAnalyses={aiAnalyses}/>
     <BiasFlipNotice pair={pair} calData={calData} upcoming={upcoming}/>
@@ -1602,7 +1602,7 @@ function CalendarPanel({events,onRefreshLive,liveLoading,onSetManual,msg}){
   const all=(events||[]).slice().sort((a,b)=>new Date(a.time)-new Date(b.time));
   const refreshBtn=<button onClick={onRefreshLive} disabled={!!liveLoading} className="pro-btn" style={{fontSize:11,padding:"5px 9px"}}>{liveLoading?"⏳ Aktualizuji…":"🔄 Refresh teď"}</button>;
   if(!all.length) return <div className="pro-card" style={{padding:18,color:"#8b949e",fontSize:13}}>
-    <div style={{display:"flex",justifyContent:"space-between",alignItems:"center",gap:12,marginBottom:msg?8:0}}><span>Kalendář zatím nemá data. Zadej Finnhub API klíč a spusť Refresh.</span>{refreshBtn}</div>
+    <div style={{display:"flex",justifyContent:"space-between",alignItems:"center",gap:12,marginBottom:msg?8:0}}><span>{(()=>{try{const cv=getCalendarCoverage();return cv?"Žádné události v zobrazeném období. Data kalendáře sahají jen do "+cv.label+".":null;}catch(e){return null;}})()||"Kalendář zatím nemá data. Zadej Finnhub API klíč a spusť Refresh."}</span>{refreshBtn}</div>
     {msg&&<div style={{fontSize:11,color:"#8b949e"}}>{msg}</div>}
   </div>;
   const highCount=all.filter(e=>getImpactInfo(e).label==="HIGH").length;
@@ -3470,7 +3470,7 @@ function App(){
           <span style={{fontSize:18}}>📊</span>
           <div>
             <div style={{fontWeight:900,fontSize:18}}>AT Trading FX Command Center {(()=>{ let fr=[]; try{fr=getDataFreshness()||[];}catch(e){}
-              const frS=fr.filter(x=>x.label!=="Kalendář"); /* kalendář se nepočítá do celkového stavu (dočasně bez automatického stahování) */
+              const frS=fr;
               const err=frS.some(x=>x.err), lv=err||frS.some(x=>x.level==="bad")?"bad":frS.some(x=>x.level==="warn")?"warn":"ok";
               const col=lv==="ok"?"#2ed3a0":lv==="warn"?"#e8ab3f":"#f2606e";
               return <span className="command-live" title={fr.map(x=>x.label+": "+(x.err?"chyba ("+x.err+")":x.note||(x.hours==null?"bez dat":Math.round(x.hours)+" h"))).join(" · ")} style={{color:col,borderColor:col+"55",background:col+"1c"}}>{"● "+(err?"CHYBA":lv==="ok"?"LIVE":lv==="warn"?"ZPOŽDĚNO":"ZASTARALÉ")}</span>; })()}</div>

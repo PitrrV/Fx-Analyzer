@@ -1,0 +1,30 @@
+// D12 + D13: skutečné skripty, falešný Telegram, dočasná kopie. Nic neodchází ven, data/ v repozitáři se nemění.
+// Spuštění z kořene repozitáře: node research/opravy_2026-12-24/test_alerty.js
+const fs = require("fs"), os = require("os"), path = require("path"), { spawnSync } = require("child_process");
+const T = fs.mkdtempSync(path.join(os.tmpdir(), "fxtest-"));
+for (const p of ["engine.js", "scripts", "data"]) fs.cpSync(p, path.join(T, p), { recursive: true });
+const SF = path.join(T, "data/bias_alert_state.json"), stub = path.join(T, "stub.js");
+fs.writeFileSync(stub, `global.fetch=async(u,o)=>{console.log("ZPRAVA "+JSON.parse(o.body).text.replace(/\\n/g," / "));const ok=process.env.TG!=="fail";return{ok,status:ok?200:500,text:async()=>"test"};};`);
+const run = (s, tg) => { const r = spawnSync(process.execPath, ["-r", stub, "scripts/" + s], { cwd: T, encoding: "utf8", env: { ...process.env, TG: tg, SCORE_TELEGRAM_BOT_TOKEN: "test", SCORE_TELEGRAM_CHAT_ID: "test" } }); if (r.status) console.log(r.stderr); return r.stdout; };
+const get = () => JSON.parse(fs.readFileSync(SF, "utf8")), put = (o) => fs.writeFileSync(SF, JSON.stringify(o));
+let bad = 0; const ok = (c, t, x) => { if (!c) bad++; console.log((c ? "OK    " : "CHYBA ") + t + (x ? " | " + x : "")); };
+run("bias-alerts.js", "ok");
+const base = get(), P = Object.keys(base.biasState).filter((k) => /^[A-Z]{6}$/.test(k) && !k.startsWith("XAU")).sort((a, b) => base.biasState[b].diff - base.biasState[a].diff)[0];
+const dir = base.biasState[P].dir, opp = dir === "BUY" ? "SELL" : "BUY", H = 3600000;
+const flip = (sent) => { const s = JSON.parse(JSON.stringify(base)); s.biasState[P] = { dir: opp, diff: 1 }; s.flipSent = sent ? { [P]: sent } : {}; put(s); return fs.readFileSync(SF, "utf8"); };
+const has = (o) => o.includes(P + "</b> — otočení biasu");
+const before = flip(); let o = run("bias-alerts.js", "fail");
+ok(has(o) && fs.readFileSync(SF, "utf8") === before, "D13b neúspěšné odeslání neuloží stav");
+o = run("bias-alerts.js", "ok");
+ok(has(o) && get().biasState[P].dir === dir, "D13b další běh zprávu doručí a stav uloží", P + " " + opp + " na " + dir);
+ok(!has(run("bias-alerts.js", "ok")), "D13b podruhé se neposílá");
+flip({ dir: opp, at: Date.now() - 2 * H }); o = run("bias-alerts.js", "ok");
+ok(!has(o) && get().biasState[P].dir === dir, "D13c do 24 hodin ticho, stav se uloží");
+const s = get(); s.flipSent = { [P]: { dir: opp, at: Date.now() - 25 * H } }; s.biasState[P].flippedAt = Date.now() - 20 * H; put(s);
+ok(has(run("bias-alerts.js", "ok")), "D13c po 24 hodinách dožene směr, který se mezitím změnil");
+const src = fs.readFileSync(path.join(T, "scripts/smart-alerts.js"), "utf8");
+fs.writeFileSync(path.join(T, "scripts/probe.js"), src.slice(0, src.indexOf("function evalMetric")).replace("const E = factory(", "const E = globalThis.__E = factory(").replace('"getEfficiencyRatio",', '"getEfficiencyRatio","_VIX_LATEST",') + `\ncomputeLiveState();console.log("VIX "+(globalThis.__E._VIX_LATEST||{}).vix);`);
+o = run("probe.js", "ok");
+ok(o.includes("VIX " + JSON.parse(fs.readFileSync("data/vix.json", "utf8")).vix), "D12 smart alerty mají stejný VIX jako appka", o.trim());
+fs.rmSync(T, { recursive: true, force: true });
+console.log(bad ? "\nNEPROŠLO: " + bad : "\nVše prošlo."); process.exit(bad ? 1 : 0);

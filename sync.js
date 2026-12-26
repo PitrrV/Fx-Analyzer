@@ -74,7 +74,8 @@
     if(key==="ai_analyses_v1"){ Object.keys(b).forEach(k=>{ if(b[k]&&(!a[k]||(b[k].savedAt||0)>(a[k].savedAt||0))) out[k]=b[k]; }); } // novější savedAt
     if(key==="cot_hist"&&typeof cotWeekKey==="function"){
       // Starší cloud kopie mohla mít fantomový klíč z opraveného cotDateKey bugu
-      // (CFTC report je vždy úterý — klíč na pondělí je vždy chyba). Bez týhle
+      // (do 15. 12. 2026 byl CFTC report vždy úterý — klíč na pondělí byl chyba; od 14. 12. 2026
+      // jsou platné i pondělní a středeční pozice, viz COT_2X_FROM). Bez týhle
       // opravy by ho merge pořád dokola tahal zpátky i po lokálním úklidu
       // (viz migrateCOTHistoryKeys v engine.js — tenhle merge běží dřív než ona).
       //
@@ -92,8 +93,8 @@
       [...Object.entries(b),...Object.entries(a)].forEach(([k,v])=>{
         if(!v) return;
         const nk=cotWeekKey(k), prev=fixed[nk];
-        // CFTC report je vždy úterý — ne-úterní klíč je fantom (viz
-        // isValidCOTWeekKey v engine.js); z cloudu se nesmí vracet.
+        // Klíč na neplatný den je fantom (viz isValidCOTWeekKey v engine.js:
+        // do 15. 12. 2026 jen úterý, potom po–pá); z cloudu se nesmí vracet.
         if(typeof isValidCOTWeekKey==="function"&&!isValidCOTWeekKey(nk)) return;
         if(!prev){ fixed[nk]=v; return; }
         const prevSrv=prev.src==="server", vSrv=v.src==="server";
@@ -101,6 +102,7 @@
         if(prevSrv&&!vSrv){ return; }
         if(String(v.updatedAt||"")>=String(prev.updatedAt||"")) fixed[nk]=v;
       });
+      if(typeof dropShiftedCOT==="function") dropShiftedCOT(fixed);
       out=fixed;
     }
     return out;
