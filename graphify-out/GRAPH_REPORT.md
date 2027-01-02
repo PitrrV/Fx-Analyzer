@@ -1,17 +1,17 @@
-# Graph Report - Fx-Analyzer  (2026-12-08)
+# Graph Report - Fx-Analyzer  (2026-12-24)
 
 ## Corpus Check
-- 120 files · ~170,117 words
+- 124 files · ~173,348 words
 - Verdict: corpus is large enough that graph structure adds value.
 - Unclassified: 2 file(s) not represented in the graph (top: (none) 2)
 
 ## Summary
-- 1729 nodes · 2356 edges · 88 communities (78 shown, 10 thin omitted)
-- Extraction: 96% EXTRACTED · 4% INFERRED · 0% AMBIGUOUS · INFERRED: 98 edges (avg confidence: 0.68)
+- 1773 nodes · 2408 edges · 96 communities (84 shown, 12 thin omitted)
+- Extraction: 96% EXTRACTED · 4% INFERRED · 0% AMBIGUOUS · INFERRED: 98 edges (avg confidence: 0.7)
 - Token cost: 0 input · 0 output
 
 ## Graph Freshness
-- Built from commit: `2abe13e0`
+- Built from commit: `955ce426`
 - Run `git rev-parse HEAD` and compare to check if the graph is stale.
 - Run `graphify update .` after code changes (no API cost).
 
@@ -19,7 +19,7 @@
 - engine.js
 - pandas
 - fetch-radar.js
-- parseEventTime
+- scoreCurrency
 - fetch-retail.js
 - backtest-fundhistory.js
 - probe-retail.yml
@@ -43,7 +43,7 @@
 - backtest-rper-yahoo-daily.js
 - snapshot-analyzer-state.js
 - fetch-prices.js
-- `engine.js` — the scoring engine
+- buildPairDossier
 - mergeFFHistory
 - steps
 - validate-calendar-hist.js
@@ -57,7 +57,7 @@
 - fetchCOTViaAPI
 - sync.js
 - fetchRetailSentiment
-- scoreGold
+- `engine.js` — the scoring engine
 - steps
 - backfill-calendar.js
 - fetch-calendar.js
@@ -88,7 +88,7 @@
 - fetch-gold-cot.js
 - fetch-gold-price.js
 - fetch-oil.js
-- fetch-us100-cot.js
+- cot-report.js
 - fetch-vix.js
 - obchody.md
 - vysledky.md
@@ -99,23 +99,29 @@
 - rano.md
 - kalendar.md
 - zdravi.md
+- steps
+- add-calendar-events.js
+- probe-myfxbook-session.js
+- probe-myfxbook-cookie.js
+- cot.md
+- probe-myfxbook-keepalive.js
+- probe-retail-coverage.js
+- kontrola-analyzeru.md
 
 ## God Nodes (most connected - your core abstractions)
 1. ``engine.js` — the scoring engine` - 23 edges
 2. `scoreCurrency()` - 17 edges
 3. `parseEventTime()` - 16 edges
 4. `loadCOTHistory()` - 13 edges
-5. `fetchActionCOTHistory()` - 11 edges
+5. `fetchActionCOTHistory()` - 12 edges
 6. `fetchCOTHistoryYears()` - 11 edges
-7. `steps` - 10 edges
-8. `buildForecastV5()` - 10 edges
+7. `buildForecastV5()` - 11 edges
+8. `steps` - 10 edges
 9. `scoreGold()` - 10 edges
 10. `main()` - 10 edges
 
 ## Surprising Connections (you probably didn't know these)
 - `Server-side data pipeline (GitHub Actions crons)` --references--> `fetchActionCOTHistory()`  [INFERRED]
-  CLAUDE.md → engine.js
-- ``engine.js` — the scoring engine` --references--> `loadScoreHistory()`  [INFERRED]
   CLAUDE.md → engine.js
 - ``engine.js` — the scoring engine` --references--> `fetchRetailSentiment()`  [INFERRED]
   CLAUDE.md → engine.js
@@ -123,15 +129,17 @@
   CLAUDE.md → engine.js
 - ``engine.js` — the scoring engine` --references--> `saveCOTSnapshot()`  [INFERRED]
   CLAUDE.md → engine.js
+- ``engine.js` — the scoring engine` --references--> `fetchActionCOTHistory()`  [INFERRED]
+  CLAUDE.md → engine.js
 
 ## Import Cycles
 - None detected.
 
-## Communities (88 total, 10 thin omitted)
+## Communities (96 total, 12 thin omitted)
 
 ### Community 0 - "engine.js"
 Cohesion: 0.02
-Nodes (57): BAND_THRESHOLDS, CB_POLICY_DATA, CENTRAL_BANK_RATES, _compactRetailPoints(), computeSplashMode(), computeWindowAvgPath(), computeWindowSeasonality(), COT_DEFAULT (+49 more)
+Nodes (57): applyManualActuals(), BAND_THRESHOLDS, CB_POLICY_DATA, CENTRAL_BANK_RATES, _compactRetailPoints(), computeSplashMode(), computeWindowAvgPath(), computeWindowSeasonality() (+49 more)
 
 ### Community 1 - "pandas"
 Cohesion: 0.05
@@ -141,21 +149,21 @@ Nodes (32): fade_signal(), load_daily_prices(), main(), agg(), boot_ci(), range_
 Cohesion: 0.06
 Nodes (53): addDays(), analyzeBatch(), buildCluster(), buildDeskFromNews(), callGemini(), CATEGORIES, CB_FEEDS, clMerge() (+45 more)
 
-### Community 3 - "parseEventTime"
-Cohesion: 0.08
-Nodes (45): autoDetectCBPolicy(), autoUpdateFromCalendar(), buildCoachEventContext(), buildEventWatch(), buildForecastV5(), buildPairDossier(), calcPairCBDI(), capEventsWindow() (+37 more)
+### Community 3 - "scoreCurrency"
+Cohesion: 0.07
+Nodes (52): autoDetectCBPolicy(), autoUpdateFromCalendar(), buildCoachEventContext(), buildEventWatch(), buildForecastV5(), capEventsWindow(), _cotPctSeries(), deriveUpcomingFromEvents() (+44 more)
 
 ### Community 4 - "fetch-retail.js"
-Cohesion: 0.05
-Nodes (34): runs-on, steps, concurrency, cancel-in-progress, group, MYFXBOOK_EMAIL, MYFXBOOK_PASSWORD, jobs (+26 more)
+Cohesion: 0.06
+Nodes (32): runs-on, steps, concurrency, cancel-in-progress, group, MYFXBOOK_EMAIL, MYFXBOOK_PASSWORD, jobs (+24 more)
 
 ### Community 5 - "backtest-fundhistory.js"
 Cohesion: 0.05
 Nodes (36): runs-on, steps, concurrency, cancel-in-progress, group, jobs, build, name (+28 more)
 
 ### Community 6 - "probe-retail.yml"
-Cohesion: 0.05
-Nodes (26): MYFXBOOK_EMAIL, MYFXBOOK_PASSWORD, jobs, probe, name, on, workflow_dispatch, runs-on (+18 more)
+Cohesion: 0.20
+Nodes (7): jobs, probe, name, on, workflow_dispatch, runs-on, UA
 
 ### Community 7 - "pair-brief.js"
 Cohesion: 0.05
@@ -182,8 +190,8 @@ Cohesion: 0.06
 Nodes (31): runs-on, steps, concurrency, cancel-in-progress, group, jobs, build, name (+23 more)
 
 ### Community 13 - "loadCOTHistory"
-Cohesion: 0.09
-Nodes (33): backfillScoreHistoryFromCOTHistory(), cotDateKey(), _cotLatestWeek(), _cotPctSeries(), cotRawLooksDegenerate(), cotWeekKey(), deriveRetailFromCOTData(), fetchActionCOTHistory() (+25 more)
+Cohesion: 0.10
+Nodes (32): cotDateKey(), _cotLatestWeek(), cotRawLooksDegenerate(), cotWeekKey(), deriveRetailFromCOTData(), dropShiftedCOT(), fetchActionCOTHistory(), fetchBlobAny() (+24 more)
 
 ### Community 14 - "backtest-rper.js"
 Cohesion: 0.07
@@ -206,8 +214,8 @@ Cohesion: 0.07
 Nodes (27): runs-on, steps, concurrency, cancel-in-progress, group, jobs, build, name (+19 more)
 
 ### Community 19 - "research-fetch-ohlc.js"
-Cohesion: 0.08
-Nodes (28): runs-on, steps, timeout-minutes, concurrency, cancel-in-progress, group, jobs, build (+20 more)
+Cohesion: 0.07
+Nodes (29): runs-on, steps, timeout-minutes, concurrency, cancel-in-progress, group, jobs, build (+21 more)
 
 ### Community 20 - "backtest-rper-continuation.js"
 Cohesion: 0.07
@@ -237,13 +245,13 @@ Nodes (26): alerts, calScoring, cotHist, cotOut, cur, E, engineSrc, events (+18 
 Cohesion: 0.09
 Nodes (23): runs-on, steps, concurrency, cancel-in-progress, group, jobs, build, name (+15 more)
 
-### Community 27 - "`engine.js` — the scoring engine"
-Cohesion: 0.12
-Nodes (24): `engine.js` — the scoring engine, _cachedParse(), calcCBDI(), calcConvictionScore(), explainScoreChange(), fetchActionPrices(), fetchCalendar(), getAllPositions() (+16 more)
+### Community 27 - "buildPairDossier"
+Cohesion: 0.23
+Nodes (12): buildPairDossier(), calcConvictionScore(), calcPairCBDI(), getOilMomentumScore(), getOilStatus(), getRecentFlips(), isPairFlipped(), loadBiasState() (+4 more)
 
 ### Community 28 - "mergeFFHistory"
-Cohesion: 0.10
-Nodes (23): applyManualActuals(), backfillFFWeeks(), etToUtcISO(), fetchTextWithProxies(), ffHistKey(), ffHistorySpanMonths(), ffImpactFromEl(), ffWeekParam() (+15 more)
+Cohesion: 0.13
+Nodes (18): backfillFFWeeks(), etToUtcISO(), fetchTextWithProxies(), ffHistorySpanMonths(), ffImpactFromEl(), ffWeekParam(), getCanonicalSent(), getEngineDiagnostics() (+10 more)
 
 ### Community 29 - "steps"
 Cohesion: 0.09
@@ -274,12 +282,12 @@ Cohesion: 0.11
 Nodes (12): cotSeriesFor(), CURRENCIES, expandingZ(), fs, HORIZONS, oldCotStdOn(), path, ROOT (+4 more)
 
 ### Community 36 - "data-refresh.yml"
-Cohesion: 0.11
-Nodes (11): concurrency, cancel-in-progress, group, name, on, workflow_dispatch, permissions, contents (+3 more)
+Cohesion: 0.14
+Nodes (10): concurrency, cancel-in-progress, group, name, on, workflow_dispatch, permissions, contents (+2 more)
 
 ### Community 37 - "Architecture"
-Cohesion: 0.12
-Nodes (15): Architecture, Automatické výsledky (plán z 4. 12. 2026, schválil Petr), Cache-busting versions, Cloud sync (`sync.js`), Commands, Deployment, Docs, graphify (+7 more)
+Cohesion: 0.11
+Nodes (16): Architecture, Automatické výsledky (plán z 4. 12. 2026, schválil Petr), Cache-busting versions, Cloud sync (`sync.js`), Commands, Deployment, Docs, graphify (+8 more)
 
 ### Community 38 - "fetchCOTViaAPI"
 Cohesion: 0.18
@@ -290,12 +298,12 @@ Cohesion: 0.18
 Nodes (10): applyLocal(), collectLocal(), mergeArr(), mergeObj(), pull(), push(), session(), smartMerge() (+2 more)
 
 ### Community 40 - "fetchRetailSentiment"
-Cohesion: 0.14
-Nodes (16): abortTimeout(), fetchActionCalendar(), fetchActionCalendarHist(), fetchFFEvents(), fetchFFEventsCached(), fetchFMPCalendar(), fetchJSONWithProxies(), fetchOANDABook() (+8 more)
+Cohesion: 0.13
+Nodes (17): abortTimeout(), fetchActionCalendar(), fetchActionCalendarHist(), fetchActionCalendarStatus(), fetchFFEvents(), fetchFFEventsCached(), fetchFMPCalendar(), fetchJSONWithProxies() (+9 more)
 
-### Community 41 - "scoreGold"
-Cohesion: 0.17
-Nodes (16): applyAutoRiskSentiment(), buildDailySeries(), buildGoldPair(), clamp(), computeAutoRiskSentiment(), computeRiskStrength(), getCurrencyMomentum(), getGoldCOTPercentile() (+8 more)
+### Community 41 - "`engine.js` — the scoring engine"
+Cohesion: 0.09
+Nodes (29): `engine.js` — the scoring engine, applyAutoRiskSentiment(), backfillScoreHistoryFromCOTHistory(), buildDailySeries(), buildGoldPair(), _cachedParse(), calcCBDI(), clamp() (+21 more)
 
 ### Community 42 - "steps"
 Cohesion: 0.13
@@ -330,8 +338,8 @@ Cohesion: 0.17
 Nodes (11): a, cal, CCY, { execFileSync }, FRESH, fs, JSON_OUT, now (+3 more)
 
 ### Community 50 - "cot.yml"
-Cohesion: 0.18
-Nodes (10): concurrency, cancel-in-progress, group, name, on, schedule, workflow_dispatch, permissions (+2 more)
+Cohesion: 0.15
+Nodes (15): concurrency, cancel-in-progress, group, name, on, schedule, workflow_dispatch, permissions (+7 more)
 
 ### Community 51 - "steps"
 Cohesion: 0.18
@@ -417,9 +425,9 @@ Nodes (3): fromStooq(), fs, parseCSVRows()
 Cohesion: 0.40
 Nodes (3): fromStooq(), fs, parseCSVRows()
 
-### Community 72 - "fetch-us100-cot.js"
-Cohesion: 0.60
-Nodes (5): cftcNum(), cotNet(), cotNetScore(), fetchCOTHistory(), fs
+### Community 72 - "cot-report.js"
+Cohesion: 0.12
+Nodes (17): a, ago(), blk, C, day(), eng, { execSync }, fs (+9 more)
 
 ### Community 74 - "obchody.md"
 Cohesion: 0.40
@@ -428,6 +436,10 @@ Nodes (4): Co porovnávat s Analyzerem (jen FX páry; zlato/US100 jen pokud jsou
 ### Community 75 - "vysledky.md"
 Cohesion: 0.40
 Nodes (4): Forecast a previous (od 7. 12. 2026), Kde hledat podle typu události (rychlá mapa; hostitele povolené v prostředí: www.bls.gov, www.dol.gov, www.census.gov, www.ismworld.org, ir.eia.gov, www150.statcan.gc.ca; jinak WebSearch), Pravidla (tvrdá), Výstup (přesně tato struktura)
+
+### Community 76 - "ref_fs"
+Cohesion: 0.13
+Nodes (5): fs, fs, UA, fs, store
 
 ### Community 78 - "analyza.md"
 Cohesion: 0.50
@@ -441,14 +453,32 @@ Nodes (3): Jak přemýšlíš (zásady), Postup (vždy), Výstup (drž strukturu
 Cohesion: 0.50
 Nodes (3): 1. Načti čerstvá data (ne z lokálního checkoutu!), 2. Výstup (drž tuto strukturu, celkem ~1 stránka), 3. Pravidla poctivosti
 
+### Community 88 - "steps"
+Cohesion: 0.20
+Nodes (10): MYFXBOOK_EMAIL, MYFXBOOK_PASSWORD, steps, continue-on-error, env, name, run, uses (+2 more)
+
+### Community 89 - "add-calendar-events.js"
+Cohesion: 0.20
+Nodes (9): apply, args, bad, CUR, file, fs, IMP, input (+1 more)
+
+### Community 92 - "cot.md"
+Cohesion: 0.40
+Nodes (4): 1. Data (vždy nejdřív), 2. Co do zprávy, 3. Pravidla poctivosti, Výstup
+
+### Community 93 - "probe-myfxbook-keepalive.js"
+Cohesion: 0.40
+Nodes (3): agent, https, UA
+
+### Community 95 - "kontrola-analyzeru.md"
+Cohesion: 0.50
+Nodes (3): A. Úplnost kalendáře a fundamentů (od výpadku, výchozí od 2026-12-02), B. Zdraví pipeline za posledních 14 dní, Výstup
+
 ## Knowledge Gaps
-- **10 thin communities (<3 nodes) omitted from report** — run `graphify query` to explore isolated nodes.
+- **12 thin communities (<3 nodes) omitted from report** — run `graphify query` to explore isolated nodes.
 
 ## Suggested Questions
 _Questions this graph is uniquely positioned to answer:_
 
-- **Why does `jobs` connect `steps` to `data-refresh.yml`?**
-  _High betweenness centrality (0.020) - this node is a cross-community bridge._
 - **Are the 22 inferred relationships involving ``engine.js` — the scoring engine` (e.g. with `buildForecastV5()` and `calcCBDI()`) actually correct?**
   _``engine.js` — the scoring engine` has 22 INFERRED edges - model-reasoned connections that need verification._
 - **Should `engine.js` be split into smaller, more focused modules?**
@@ -457,7 +487,9 @@ _Questions this graph is uniquely positioned to answer:_
   _Cohesion score 0.052100840336134456 - nodes in this community are weakly interconnected._
 - **Should `fetch-radar.js` be split into smaller, more focused modules?**
   _Cohesion score 0.05658381808566896 - nodes in this community are weakly interconnected._
-- **Should `parseEventTime` be split into smaller, more focused modules?**
-  _Cohesion score 0.0797979797979798 - nodes in this community are weakly interconnected._
+- **Should `scoreCurrency` be split into smaller, more focused modules?**
+  _Cohesion score 0.06561085972850679 - nodes in this community are weakly interconnected._
 - **Should `fetch-retail.js` be split into smaller, more focused modules?**
-  _Cohesion score 0.0507399577167019 - nodes in this community are weakly interconnected._
+  _Cohesion score 0.059743954480796585 - nodes in this community are weakly interconnected._
+- **Should `backtest-fundhistory.js` be split into smaller, more focused modules?**
+  _Cohesion score 0.05426356589147287 - nodes in this community are weakly interconnected._

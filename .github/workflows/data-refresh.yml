@@ -138,7 +138,12 @@ jobs:
             echo "US100 retail beze změny."
           fi
 
+      # ZASTAVENO 24. 12. 2026: ForexFactory kalendář blokuje (HTTP 403) od 3. 12. 2026 a skript
+      # posílal asi 1 700 marných dotazů denně (dříve přes relay, což je obcházení blokace).
+      # Kalendář se doplňuje ručně z výřezů (scripts/fill-calendar-*.js). Vrácení: odstranit
+      # řádek `if`, ale jen po rozhodnutí o zdroji kalendáře (OTEVRENE_BODY.md, bod 1).
       - name: Stáhnout kalendář
+        if: ${{ false }}
         timeout-minutes: 5
         continue-on-error: true
         run: node scripts/fetch-calendar.js

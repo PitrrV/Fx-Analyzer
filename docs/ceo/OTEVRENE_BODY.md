@@ -1,11 +1,11 @@
 # CEO Analyzeru – seznam otevřených bodů
 
-*Stav k 2026-12-03. Stálé pravomoci (co dělat automaticky a co jen po souhlasu) jsou v `CLAUDE.md`, sekce „Stálé pravomoci“. Seznam vede CEO agent (`.claude/agents/ceo.md`) podle skutečného stavu; změny zapisuje hlavní relace jen po schválení Petra. Co se uzavře, přesouvá se do sekce „Hotovo“.*
+*Stav k 2026-12-24 (bod 1 aktualizován; ostatní body k 2026-12-03). Stálé pravomoci (co dělat automaticky a co jen po souhlasu) jsou v `CLAUDE.md`, sekce „Stálé pravomoci“. Seznam vede CEO agent (`.claude/agents/ceo.md`) podle skutečného stavu; změny zapisuje hlavní relace jen po schválení Petra. Co se uzavře, přesouvá se do sekce „Hotovo“.*
 
 ## Čeká na rozhodnutí Petra
 | # | Bod | Doporučení |
 |---|---|---|
-| 1 | **Kalendář: ForexFactory vrací 403 od 2. 12. ~13:00 UTC** (Fx-Analyzer i Fundamet-app). Aktuálně doplněno ručně 13 událostí, chybí ISM Services, Claims, Factory Orders, NFP. Návrhy: hlasitá chyba při výpadku, test FMP free klíče jako záložní zdroj, licencovaný zdroj. | Hlasitá chyba hned, FMP test dnes, licencovaný zdroj před jakýmkoli komerčním provozem |
+| 1 | **Kalendář: ForexFactory vrací 403 od 2. 12. ~13:00 UTC** (Fx-Analyzer i Fundamet-app). **Stahování je od 24. 12. 2026 zastavené** (krok ve `data-refresh.yml` má `if: false`, relay odstraněn z `fetch-calendar.js`; dřív ~1 700 marných dotazů denně). Kalendář se doplňuje ručně z výřezů Petra (`scripts/fill-calendar-*.js`, `add-calendar-events.js`); data končí 25. 12. 2026 v 05:00 UTC, appka to ukazuje červeným štítkem a „neznámo“ ve výhledu (K2a: výřezy po 25. 12. dodá Petr, ideálně do 8. 1. 2027). **O zdroji kalendáře je třeba rozhodnout do 12. 1. 2027** — potom už by obnovené stahování nedosáhlo na začátek prosince. Návrhy: test FMP free klíče jako záložní zdroj, licencovaný zdroj. | Rozhodnout o zdroji do 12. 1. 2027; licencovaný zdroj před jakýmkoli komerčním provozem |
 | 2 | **Classic verze:** archivovat? Jako jediná má „Backtest & Kalibrace“ | Pokud ji Petr nepoužívá, archivovat do `archive/` (nic nemazat) |
 | 3 | **Philly Fed / regionální Fed do skóre** a oprava formulace „POTVRZENO“ u EURAUD | Čeká na Petrovo rozhodnutí (dopad na USD vysvětlen) |
 | 4 | **Sbírat 5minutová data kolem událostí a retail s časem** pro poctivý test zpráv a retailu | Ano, po 3–6 měsících lze změřit, co jde chytit po zveřejnění |

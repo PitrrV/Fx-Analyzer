@@ -12,8 +12,8 @@
 <script src="https://cdnjs.cloudflare.com/ajax/libs/babel-standalone/7.23.5/babel.min.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.117.0"></script>
-<script src="engine.js?v=20261201a"></script>
-<script src="sync.js?v=20261123a"></script>
+<script src="engine.js?v=20261224b"></script>
+<script src="sync.js?v=20261224a"></script>
 <script src="Trading%20Denik/journal-stats.js?v=20261113a"></script>
 <script src="Trading%20Denik/mt5-journal-ui.js?v=20261120a"></script>
 <style>
@@ -413,15 +413,15 @@ class FXApp extends React.Component{
       // by to jako reálný signál pro zlato, není to jeden. Radši žádný status
       // (poctivé "zlato nemá kalendář") než tichý fake.
       const rankedAll=goldScoreObj?ranked.concat([buildGoldPair(goldScoreObj)]):ranked;
-      this.PAIRS=rankedAll.map(p=>{ let status='none',prob=50,fdir=p.dir;
-        if(!p.isGold){ try{const ds=getPairDailyState(p,sc,cal,up);status=ds.level||'none';}catch(e){} try{const fc=buildForecastV5(p,sc,calScoring,up)||{};prob=fc.prob||50;fdir=fc.dir||p.dir;fcLog[p.pair]=fc;}catch(e){} }
+      this.PAIRS=rankedAll.map(p=>{ let status='none',prob=50,fdir=p.dir,calKnown=true;
+        if(!p.isGold){ try{const ds=getPairDailyState(p,sc,cal,up);status=ds.level||'none';}catch(e){} try{const fc=buildForecastV5(p,sc,calScoring,up)||{};prob=fc.prob||50;fdir=fc.dir||p.dir;calKnown=fc.calKnown!==false;fcLog[p.pair]=fc;}catch(e){} }
         // isGold se MUSÍ zachovat (byla tu dřív tichá chyba) — getRPERSignal
         // ho čte, aby věděl počítat RP/ER z getGoldRangePosition místo
         // getRangePosition(p.pair,…), co pro "XAUUSD" nic nenajde (není ve
         // STANDARD_PAIRS). Bez týhle vlastnosti zlato v sidebaru nikdy
         // neprojde filtrem "RP+ER", i když detail stránka (renderGoldDetail,
         // co isGold čte přímo z goldScoreObj) signál správně ukazovala.
-        return {pair:p.pair,base:p.base,quote:p.quote,dir:p.dir,fdir,diff:+p.diff,conv:Math.min(5,p.conviction||0),convReasons:p.convictionReasons||[],crowdedLate:!!p.crowdedLate,prob,status,isGold:!!p.isGold}; });
+        return {pair:p.pair,base:p.base,quote:p.quote,dir:p.dir,fdir,diff:+p.diff,conv:Math.min(5,p.conviction||0),convReasons:p.convictionReasons||[],crowdedLate:!!p.crowdedLate,prob,status,calKnown,isGold:!!p.isGold}; });
       try{ if(typeof logForecastSnapshot==='function') logForecastSnapshot(fcLog); }catch(e){}
       if(!this.state.sel&&this.PAIRS[0]) this.state.sel=this.PAIRS[0].pair;
       try{ updateBiasFlips(this.PAIRS); this._flips=getRecentFlips(this.PAIRS,cal,up,36)||[]; }catch(e){ this._flips=this._flips||[]; }
@@ -2132,7 +2132,7 @@ class FXApp extends React.Component{
     const fac=[{l:'Fundamenty',ok:p.diff>=2,bad:false,d:'diff '+p.diff.toFixed(1)},facDir('CB Policy',sb.policy-sq.policy,0.05,sb.cb+' × '+sq.cb),facDir('COT',sb.cot-sq.cot,0.3,'diff '+self.sgn(sb.cot-sq.cot)),facDir('Real Yield',sb.yield-sq.yield,0.2,self.sgn(sb.yield-sq.yield)+'%')];
     const okN=fac.filter(f=>f.ok).length;
     const verdict=okN>=3?{t:'SOUHLASÍ',c:T.green,bg:'rgba(46,211,160,.06)',msg:'Většina faktorů shodně '+p.dir+' — silná confluence'}:okN>=2?{t:'ČÁSTEČNĚ',c:T.amber,bg:'rgba(232,171,63,.06)',msg:'Částečná shoda '+p.dir}:{t:'SLABÉ',c:T.faint,bg:'rgba(120,130,150,.05)',msg:'Faktory nesouhlasí — slabý signál'};
-    const hasHigh=dailyForPair.some(d=>d.imp==='HIGH'); const briefMsg=dailyForPair.length?(hasHigh?'Klíčová data dnes mohou pohnout biasem — drž plán.':'Dnešní data zatím potvrzují směr '+p.dir+'.'):'Dnes bez zásadních fundamentů pro tento pár.';
+    const hasHigh=dailyForPair.some(d=>d.imp==='HIGH'); const briefMsg=dailyForPair.length?(hasHigh?'Klíčová data dnes mohou pohnout biasem — drž plán.':'Dnešní data zatím potvrzují směr '+p.dir+'.'):(p.calKnown===false?'Kalendář nemá data, zprávy ověřte jinde.':'Dnes bez zásadních fundamentů pro tento pár.');
     return h('div',{style:{display:'flex',flexDirection:'column',gap:16,animation:'fxfade .25s ease'},key:p.pair},
       this.flipBanner(p),
       h('div',{style:Object.assign(self.card({overflow:'hidden'}),{position:'relative'})},
@@ -2146,7 +2146,7 @@ class FXApp extends React.Component{
               h('svg',{width:22,height:22,viewBox:'0 0 24 24',fill:'none',stroke:T.violet,strokeWidth:1.8},h('circle',{cx:9,cy:9,r:6}),h('circle',{cx:15,cy:15,r:6}))),
             h('div',null,h('div',{style:{display:'flex',alignItems:'baseline',gap:10,flexWrap:'wrap'}},h('span',{style:self.mono({fontSize:22,fontWeight:800,letterSpacing:'-.01em',color:'#eef1f6'})},p.pair),h('span',{style:{fontSize:13,color:T.dim}},(self.NAMES[p.base]||p.base)+' / '+(self.NAMES[p.quote]||p.quote))),h('div',{style:{display:'flex',alignItems:'center',gap:8,marginTop:7}},h('span',{style:{fontFamily:"'JetBrains Mono',monospace",fontSize:12,fontWeight:700,color:ac,background:buy?'rgba(46,211,160,.14)':'rgba(242,96,110,.14)',border:'1px solid '+(buy?'rgba(46,211,160,.4)':'rgba(242,96,110,.4)'),borderRadius:7,padding:'3px 10px',boxShadow:'0 0 14px '+(buy?'rgba(46,211,160,.22)':'rgba(242,96,110,.22)')}},p.dir),h('span',{style:{fontSize:11,color:self.statusColor(p.status)}},'● '+self.statusLabel(p.status))))),
           h('div',{style:{textAlign:'right'}},h('div',{style:self.mono({fontSize:40,fontWeight:800,color:ac,lineHeight:.9,textShadow:'0 0 26px '+ac+'55'})},(buy?'+':'−')+p.diff.toFixed(1)),h('div',{style:{fontSize:10,color:T.faint,marginTop:6,letterSpacing:'.1em'}},'SKÓRE'),h('div',{style:{fontSize:10,color:T.faint,letterSpacing:'.1em'}},'DIFERENCIÁL'))),
-        h('div',{style:{position:'relative',display:'flex',borderTop:'1px solid #1b2130'}},stat('Conviction',h('span',{style:{color:T.amber,letterSpacing:'1px'}},stars(p.conv)),null,p.conv+' / 5 faktorů'),stat('14d výhled',p.prob+'%',probC,p.fdir+(p.fdir!==p.dir?' (≠ bias)':' výhled')),stat('CBDI páru',(pairCbdi!=null?pairCbdi:'—')+'/100',(pairCbdi!=null&&pairCbdi>60)?T.green:T.amber,'CB divergence '+p.base+' vs '+p.quote+' (ne celý koš)'),stat(p.base+' skóre',self.sgn(sb.score),self.scol(sb.score),sb.cb),stat(p.quote+' skóre',self.sgn(sq.score),self.scol(sq.score),sq.cb))),
+        h('div',{style:{position:'relative',display:'flex',borderTop:'1px solid #1b2130'}},stat('Conviction',h('span',{style:{color:T.amber,letterSpacing:'1px'}},stars(p.conv)),null,p.conv+' / 5 faktorů'),stat('14d výhled',p.prob+'%',probC,p.fdir+(p.fdir!==p.dir?' (≠ bias)':' výhled')+(p.calKnown===false?' · ⚠ kalendář neúplný':'')),stat('CBDI páru',(pairCbdi!=null?pairCbdi:'—')+'/100',(pairCbdi!=null&&pairCbdi>60)?T.green:T.amber,'CB divergence '+p.base+' vs '+p.quote+' (ne celý koš)'),stat(p.base+' skóre',self.sgn(sb.score),self.scol(sb.score),sb.cb),stat(p.quote+' skóre',self.sgn(sq.score),self.scol(sq.score),sq.cb))),
       this.renderPairCharts(p),
       isCAD&&this.renderOilPanel(p),
       h('div',{style:{display:'grid',gridTemplateColumns:'1fr 1fr',gap:16,alignItems:'start'}},
@@ -2605,7 +2605,7 @@ class FXApp extends React.Component{
       h('div',{style:{maxHeight:720,overflowY:'auto'}},
         list.length?list.map((e,i)=>{const dt=new Date(parseEventTime(e.time));const dlabel=dt.toLocaleDateString('cs-CZ',{day:'numeric',month:'numeric',weekday:'long'});const dayHdr=dlabel!==lastDay;lastDay=dlabel;const tStr=dt.toLocaleTimeString('cs-CZ',{hour:'2-digit',minute:'2-digit'});const grpStart=(dlabel+'|'+tStr)!==lastTime;lastTime=dlabel+'|'+tStr; /* nový časový úsek (jako ve Forex Factory): čára nad první událostí s jiným časem */ const s=surprise(e);
           return h('div',{key:i},dayHdr&&h('div',{style:self.mono({fontSize:10.5,fontWeight:700,color:T.dim,letterSpacing:'.04em',padding:'13px 0 7px',marginTop:i?4:0})},dlabel),h('div',{style:{display:'grid',gridTemplateColumns:cols,gap:8,alignItems:'center',padding:'10px 0',borderTop:'1px solid '+((grpStart&&!dayHdr)?'#344060':'transparent')}},h('span',{style:self.mono({fontSize:11.5,color:grpStart?T.text:T.faint,fontWeight:grpStart?700:400})},tStr),h('span',{style:self.mono({fontSize:12,fontWeight:700})},ev2ccy(e)),h('span',{style:{fontSize:12.5,color:T.text}},e.event),h('span',{style:{fontSize:9,fontWeight:700,color:ic(impUp(e.impact)),background:ic(impUp(e.impact))+'1c',border:'1px solid '+ic(impUp(e.impact))+'40',borderRadius:5,padding:'3px 7px',justifySelf:'start'}},impUp(e.impact)),h('span',{title:'Klikni pro ruční doplnění Actual',onClick:()=>self.setManualActual(e),style:self.mono({fontSize:12,fontWeight:700,color:e._manual?T.amber:(e.actual?T.text:T.faint),textAlign:'right',cursor:'pointer',textDecoration:'underline dotted'})},(e._manual?'✎ ':'')+(e.actual||'—')),h('span',{style:self.mono({fontSize:12,color:T.dim,textAlign:'right'})},(e.estimate||e.forecast)||'—'),h('span',{style:self.mono({fontSize:12,color:T.faint,textAlign:'right'})},(e.prev||e.previous)||'—'),h('span',{style:self.mono({fontSize:10.5,fontWeight:700,color:sc(s),textAlign:'right'})},s?(s==='beat'?'BEAT ▲':s==='miss'?'MISS ▼':'INLINE'):'PENDING')));
-        }):h('div',{style:{fontSize:12,color:T.faint,padding:'20px 0'}},'Žádné události neodpovídají filtru.')));
+        }):h('div',{style:{fontSize:12,color:T.faint,padding:'20px 0'}},'Žádné události neodpovídají filtru.'+(()=>{try{const cv=getCalendarCoverage();return cv&&cv.end<win.to?' Data kalendáře sahají jen do '+cv.label+'.':'';}catch(e){return '';}})())));
     return h('div',null,this.renderMacroSnapshot(),h('div',{style:{display:'grid',gridTemplateColumns:'minmax(0,1fr) 300px',gap:16,alignItems:'start'}},calCard,self.renderCalendarSidebar(full)));
   }
   // Pravý panel kalendáře — "Tento týden" (HIGH/MEDIUM/LOW), nejvíc zatížené
@@ -2637,13 +2637,13 @@ class FXApp extends React.Component{
           h('span',{style:self.mono({fontSize:11.5,fontWeight:700,width:36})},c),
           h('div',{style:{flex:1,height:6,background:'#0a0d13',borderRadius:3,overflow:'hidden'}},h('div',{style:{height:'100%',width:(maxCcy?n/maxCcy*100:0)+'%',background:T.accent,borderRadius:3}})),
           h('span',{style:self.mono({fontSize:10.5,color:T.dim,width:16,textAlign:'right'})},n)))
-        :h('div',{style:{fontSize:11,color:T.faint}},'Žádné události tento týden.')),
+        :h('div',{style:{fontSize:11,color:T.faint}},'Žádné události tento týden.'+(()=>{try{const cv=getCalendarCoverage();return cv&&cv.end<weekTo?' Data kalendáře sahají jen do '+cv.label+'.':'';}catch(e){return '';}})())),
       h('div',{style:self.card({padding:'16px 18px',border:'1px solid '+(collisions.length?'rgba(242,96,110,.35)':'#1b2130')})},
         h('div',{style:{fontSize:11,fontWeight:800,letterSpacing:'.05em',color:collisions.length?T.red:T.dim,marginBottom:collisions.length?10:2}},(collisions.length?'⚠ ':'')+'POZOR'),
         collisions.length?collisions.map(([day,arr])=>h('div',{key:day,style:{marginBottom:10}},
           h('div',{style:self.mono({fontSize:11,fontWeight:700,color:T.text,marginBottom:4})},day+' · '+arr.length+' HIGH'),
           arr.map((e,i)=>h('div',{key:i,style:{fontSize:10.5,color:T.dim,paddingLeft:6}},ev2ccy(e)+' — '+e.event))))
-        :h('div',{style:{fontSize:11,color:T.faint,lineHeight:1.5}},'Žádná kolize více HIGH událostí ve stejný den — tenhle týden.')));
+        :h('div',{style:{fontSize:11,color:T.faint,lineHeight:1.5}},'Žádná kolize více HIGH událostí ve stejný den — tenhle týden.'+(()=>{try{const cv=getCalendarCoverage();return cv&&cv.end<weekTo?' (data kalendáře sahají jen do '+cv.label+', dál neznámo)':'';}catch(e){return '';}})())));
   }
   renderAIAnalysis(){ const self=this,h=this.h,T=this.tok,st=this.state; const R=st.aiResult; const p=this.pairObj(st.sel)||{};
     const biasC=R&&R.bias==='BULLISH'?T.green:R&&R.bias==='BEARISH'?T.red:T.amber;
@@ -2724,6 +2724,8 @@ class FXApp extends React.Component{
     const retailAgeH=(retailPt&&retailPt.t&&Number.isFinite(Date.parse(retailPt.t)))?Math.round((Date.now()-Date.parse(retailPt.t))/3600000):null; // t je ISO text (dřív „před NaN h“)
     const cal=this._cal||[],up=this._up||[]; let full=[]; try{full=mergeEvents(cal,up)||[];}catch(e){full=up;}
     const weekEnd=Date.now()+7*86400000;
+    let calCov=null; try{calCov=getCalendarCoverage();}catch(e){}
+    const calShort=!!calCov&&calCov.end<weekEnd;
     const nextHigh=full.filter(e=>{const t=parseEventTime(e.time);return !isNaN(t)&&t>=Date.now()&&t<=weekEnd&&impUp(e.impact)==='HIGH';}).length;
     const posN=Object.values(st.pos||{}).filter(s=>s&&s!=='none').length;
     const journalN=(this.journal&&this.journal.trades)||0;
@@ -2732,7 +2734,7 @@ class FXApp extends React.Component{
       {label:'Skóre měn',value:this.CUR.length+' měn živě',dot:'ok'},
       {label:'COT pozicování',value:cotAge!=null?(cotAge+' d staré · '+histN+'t historie'):'nenačteno',dot:cotAge==null?'bad':cotAge<=9?'ok':'warn'},
       {label:'Retail sentiment',value:retailAgeH!=null?('před '+retailAgeH+' h'):'nenačteno',dot:retailAgeH==null?'bad':retailAgeH<=6?'ok':'warn'},
-      {label:'Kalendář — 7 dní',value:nextHigh+' HIGH událostí',dot:nextHigh>0?'warn':'ok'},
+      {label:'Kalendář — 7 dní',value:calShort?'neznámo (data do '+calCov.label+')':nextHigh+' HIGH událostí',dot:calShort?'warn':nextHigh>0?'warn':'ok'},
       {label:'Risk režim (VIX)',value:vixTxt,dot:vixDot},
       {label:'Otevřené pozice',value:posN+'×',dot:posN?'warn':'ok'},
       {label:'Deník obchodů',value:journalN+' zápisů',dot:'ok'},
@@ -3086,7 +3088,7 @@ class FXApp extends React.Component{
         const hint={'Ceny':'Yahoo Finance, obnova každých ~15 min (záložně ECB/Frankfurter). Ve všední den je víc než 1 h stáří varování; o víkendu je FX zavřený a páteční hodnota je normální.'};
         let dg=null; try{dg=getEngineDiagnostics();}catch(e){}
         return h('div',{style:self.card({padding:'16px 20px',marginBottom:16})},self.ptitle('📡 Stav dat','Stáří zdrojů · zelená čerstvé, jantar pozor, červená zastaralé'),
-          h('div',{style:{display:'grid',gridTemplateColumns:'repeat(auto-fill,minmax(110px,1fr))',gap:8}},fr.map(x=>h('div',{key:x.label,title:hint[x.label]||'',style:{display:'flex',alignItems:'center',gap:7,fontSize:11.5}},h('span',{style:{width:8,height:8,borderRadius:'50%',background:col(x.level),flex:'none'}}),h('span',{style:{color:T.dim}},x.label),h('b',{style:self.mono({fontSize:11,color:col(x.level),marginLeft:'auto'})},fmt(x))))),
+          h('div',{style:{display:'grid',gridTemplateColumns:'repeat(auto-fill,minmax(110px,1fr))',gap:8}},fr.map(x=>h('div',{key:x.label,title:x.note||hint[x.label]||'',style:{display:'flex',alignItems:'center',gap:7,fontSize:11.5}},h('span',{style:{width:8,height:8,borderRadius:'50%',background:col(x.level),flex:'none'}}),h('span',{style:{color:T.dim}},x.label),h('b',{style:self.mono({fontSize:x.label==='Kalendář'&&x.note?10:11,color:col(x.level),marginLeft:'auto',textAlign:'right'})},x.label==='Kalendář'&&x.note?x.note:fmt(x))))),
           dg&&h('div',{title:'Diagnostika enginu — při rozdílu skóre mezi PC a mobilem/druhým zařízením porovnej tenhle řádek na obou; liší-li se "kal hist", je to hlavní příčina (různě dlouhá nashromážděná historie kalendáře v tomto prohlížeči)',style:self.mono({fontSize:10,color:T.faint,marginTop:11,paddingTop:9,borderTop:'1px solid #161b27',lineHeight:1.6,wordBreak:'break-all'})},
             'DIAG · zdroj '+dg.calSource+' · fund '+dg.fundConf+'% · risk '+(dg.risk>0?'ON':dg.risk<0?'OFF':'0')+'/'+dg.riskMode+' ('+dg.riskSrc+') · regime '+dg.regime+' · COT '+dg.cotAsOf+' · CB '+dg.cbRates+' · kal '+dg.ffLen+' ev / hist '+dg.ffWeeks+' t · COT '+dg.cotWeeks+' t · retail '+dg.sentSrc));
       })(),
@@ -3351,9 +3353,7 @@ class FXApp extends React.Component{
     const header=h('header',{style:{position:'sticky',top:0,zIndex:8,display:'flex',alignItems:'center',justifyContent:'space-between',gap:14,flexWrap:'wrap',padding:'14px 22px',background:'rgba(7,8,12,.72)',backdropFilter:'blur(14px)',boxShadow:'0 1px 0 #161b27,0 14px 30px rgba(0,0,0,.18)'}},
       h('div',null,h('div',{style:{display:'flex',alignItems:'center',gap:11}},h('h1',{style:{margin:0,fontSize:19,fontWeight:800,letterSpacing:'-.01em'}},titles[st.tab]),(()=>{ // „LIVE“ podle stáří klíčových zdrojů a chyby obnovení (dřív napevno zelené)
         let fr=[]; try{fr=getDataFreshness()||[];}catch(e){}
-        // Kalendář se zobrazuje (tooltip i karta Stav dat), ale do celkového stavu se nepočítá
-        // — dočasně nejde stahovat automaticky (ForexFactory 403), stav určují všechny ostatní zdroje (COT, Ceny, Ropa, Retail).
-        const frS=fr.filter(x=>x.label!=='Kalendář');
+        const frS=fr;
         const anyErr=!!st.err||frS.some(x=>x.err);
         const lv=anyErr?'bad':frS.some(x=>x.level==='bad')?'bad':frS.some(x=>x.level==='warn')?'warn':'ok';
         const c=lv==='ok'?'#2ed3a0':lv==='warn'?'#e8ab3f':'#f2606e', rgb=lv==='ok'?'46,211,160':lv==='warn'?'232,171,63':'242,96,110';

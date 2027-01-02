@@ -83,12 +83,10 @@ function computeLive(prevBiasState) {
   );
   const E = factory({}, localStorageStub, prices, vix);
 
-  // Stejné rozlišení RAW vs. MAPOVANÝCH eventů, jaké appka dělá v prohlížeči:
-  // "cal"/"up" (flip driver, upcoming) čekají SUROVÝ tvar (viz refreshData()
-  // v index.html: mergeEvents(this._cal,this._up) dostává přímo výstup
-  // mergeFFHistory, ne mapFFEvent), zatímco skórování (capEventsWindow) chce
-  // mapovaný tvar — dřívější scripts/score-alerts.js/snapshot-engine.js tenhle
-  // rozdíl nepotřebovaly (nepočítaly flips), tady je to nutné udržet správně.
+  // Eventy pro flipy a upcoming: stejně jako appka (refreshData() v index.html) se do
+  // deriveUpcomingFromEvents a getRecentFlips předávají MAPOVANÉ eventy (výstup mapFFEvent,
+  // pole event/time/estimate), ne syrové z JSON (title/date) — se syrovými se příčina
+  // otočení nikdy nenajde (parseEventTime(undefined) = NaN).
   const calHist = readJSON("data/calendar_hist.json", null);
   const rawEvents = (calHist && Array.isArray(calHist.events) && calHist.events.length) ? calHist.events : (readJSON("data/calendar.json", { events: [] }).events || []);
   const events = rawEvents.map(E.mapFFEvent);
@@ -117,9 +115,9 @@ function computeLive(prevBiasState) {
   let us100ScoreObj = null;
   try { us100ScoreObj = E.scoreUS100(); } catch (e) {}
 
-  const up = E.deriveUpcomingFromEvents(rawEvents);
+  const up = E.deriveUpcomingFromEvents(events);
 
-  return { E, ranked, sc, rawEvents, up, goldScoreObj, us100ScoreObj };
+  return { E, ranked, sc, events, up, goldScoreObj, us100ScoreObj };
 }
 
 // Port getRPERSignal() z index.html (FXApp metoda) do samostatné funkce —
@@ -195,25 +193,32 @@ async function sendTelegramMessage(token, chatId, text) {
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ chat_id: chatId, text, parse_mode: "HTML", disable_web_page_preview: true }),
     });
-    if (!r.ok) console.log("Telegram send fail", r.status, await r.text());
-  } catch (e) { console.log("Telegram send error", e.message); }
+    if (!r.ok) { console.log("Telegram send fail", r.status, await r.text()); return false; }
+    return true;
+  } catch (e) { console.log("Telegram send error", e.message); return false; }
 }
 
 (async () => {
   const state = readJSON("data/bias_alert_state.json", { biasState: {}, rpEr: {}, seasonal: {} });
   const prevBiasState = state.biasState || {};
-  const { E, ranked, sc, rawEvents, up, goldScoreObj, us100ScoreObj } = computeLive(prevBiasState);
+  const { E, ranked, sc, events, up, goldScoreObj, us100ScoreObj } = computeLive(prevBiasState);
 
   // ── 1) OTOČENÍ BIASU ────────────────────────────────────────────────────
   const newBiasState = E.updateBiasFlips(ranked);
+  const FLIP_COOLDOWN_MS = 24 * 3600000, nowMs = Date.now();
+  const flipSent = Object.assign({}, state.flipSent);
   const flippedPairs = Object.keys(newBiasState).filter((pair) => {
-    const now = newBiasState[pair], prev = prevBiasState[pair];
-    return now && now.flippedAt && (!prev || prev.flippedAt !== now.flippedAt);
+    const now = newBiasState[pair], prev = prevBiasState[pair], sent = flipSent[pair];
+    if (!now || !now.flippedAt) return false;
+    if (sent && nowMs - sent.at < FLIP_COOLDOWN_MS) return false;
+    if (sent) return now.dir !== sent.dir && now.flippedAt > sent.at;
+    return !prev || prev.flippedAt !== now.flippedAt;
   });
   // getRecentFlips dá zdarma "driver" (která měna/event flip nejspíš způsobil)
   // — okno 2h stačí s rezervou na to, co jsme právě detekovali jako nové výš.
-  const recentFlips = flippedPairs.length ? E.getRecentFlips(ranked, rawEvents, up, 2) : [];
+  const recentFlips = flippedPairs.length ? E.getRecentFlips(ranked, events, up, 72) : [];
   const flipMoves = flippedPairs.map((pair) => recentFlips.find((f) => f.pair === pair)).filter(Boolean);
+  flipMoves.forEach((f) => { flipSent[f.pair] = { dir: f.to, at: nowMs }; });
 
   // ── 2) RP+ER EXHAUSTION (náběžná hrana) ─────────────────────────────────
   // rpEr ukládá {type,since} místo prostého typu — "since" appka čte
@@ -337,7 +342,12 @@ async function sendTelegramMessage(token, chatId, text) {
       cur += (cur && cur !== header ? "\n\n" : "") + b;
     }
     if (cur) chunks.push(cur);
-    for (const chunk of chunks) await sendTelegramMessage(token, chatId, chunk);
+    for (const chunk of chunks) {
+      if (!(await sendTelegramMessage(token, chatId, chunk))) {
+        console.log("Odeslání selhalo, stav neukládám. Zkusí se znovu v dalším běhu.");
+        return;
+      }
+    }
     console.log("Odesláno " + blocks.length + " událost(i) na Telegram v " + chunks.length + " zpráv(ách).");
   } else if (blocks.length) {
     console.log(blocks.length + " událost(i), ale chybí SCORE_TELEGRAM_BOT_TOKEN/SCORE_TELEGRAM_CHAT_ID — nic neposláno.");
@@ -346,5 +356,5 @@ async function sendTelegramMessage(token, chatId, text) {
   }
 
   fs.mkdirSync(path.join(ROOT, "data"), { recursive: true });
-  fs.writeFileSync(path.join(ROOT, "data", "bias_alert_state.json"), JSON.stringify({ biasState: newBiasState, rpEr: newRpEr, seasonal: newSeason }));
+  fs.writeFileSync(path.join(ROOT, "data", "bias_alert_state.json"), JSON.stringify({ biasState: newBiasState, rpEr: newRpEr, seasonal: newSeason, flipSent }));
 })().catch((e) => { console.error("FATAL", e.message); process.exit(1); });
